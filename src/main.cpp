@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QFile>
 #include <QFontDatabase>
+#include <QIcon>
 
 int main(int argc, char *argv[])
 {
@@ -10,6 +11,9 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName("MUX Media Creation Tool");
     QCoreApplication::setApplicationVersion("0.3.0");
     QCoreApplication::setOrganizationName("MUXOS Project");
+
+    const QIcon appIcon(":/icons/mux-media-tool.svg");
+    app.setWindowIcon(appIcon);
 
     QFile styleFile(":/styles/mux.qss");
     if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -23,6 +27,7 @@ int main(int argc, char *argv[])
     }
 
     MainWindow window;
+    window.setWindowIcon(appIcon);
     window.show();
     return app.exec();
 }
