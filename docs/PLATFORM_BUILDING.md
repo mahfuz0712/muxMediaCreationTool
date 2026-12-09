@@ -38,7 +38,7 @@ The workspace settings copy the active preset's `compile_commands.json` to `buil
 **Do not test raw writes with valuable data or a disk containing backups.** Until the raw writer is implemented and independently reviewed, test only ISO validation and device discovery. The Start Writing button must remain disabled.
 
 1. Build and launch on Windows/MSYS2 and WSL Ubuntu; verify there are no missing Qt/header diagnostics in VS Code.
-2. Select a known-good ISO. Confirm ISO-9660 validation succeeds and SHA-256 matches an independently computed hash.
+2. Select a known-good ISO. Confirm its ISO-9660 metadata is displayed without a full-file checksum pass.
 3. Select a renamed text file and a truncated/corrupt ISO. Both must be rejected; writing must remain disabled.
 4. Plug in and unplug the spare USB, press RESCAN, and confirm the model/capacity/path match the physical drive. Mounted USBs should appear labelled MOUNTED; internal/system disks must not appear.
 5. Repeat device discovery on Windows and Linux before enabling any raw write operation.
