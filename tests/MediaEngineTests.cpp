@@ -1,5 +1,4 @@
 #include "MediaEngine.h"
-#include <QCryptographicHash>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -43,7 +42,7 @@ QString writeFixture(QTemporaryDir &directory, const QByteArray &bytes) {
 class MediaEngineTests final : public QObject {
     Q_OBJECT
 private slots:
-    void validImageReturnsMetadataAndDigest();
+    void validImageReturnsMetadata();
     void rejectsImageSmallerThanDescriptorOffset();
     void rejectsMissingPrimaryVolumeDescriptor();
     void rejectsMismatchedEndianVolumeSize();
@@ -51,7 +50,7 @@ private slots:
     void rejectsDeclaredVolumeLargerThanFile();
     void rejectsMissingFile();
 };
-void MediaEngineTests::validImageReturnsMetadataAndDigest() {
+void MediaEngineTests::validImageReturnsMetadata() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const QByteArray bytes = makeValidIso();
@@ -66,7 +65,6 @@ void MediaEngineTests::validImageReturnsMetadataAndDigest() {
     QCOMPARE(image.sizeBytes, static_cast<quint64>(bytes.size()));
     QCOMPARE(image.volumeSpaceBytes, static_cast<quint64>(18 * kSectorSize));
     QCOMPARE(image.logicalBlockSize, static_cast<quint32>(kSectorSize));
-    QCOMPARE(image.sha256, QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
     QVERIFY(error.isEmpty());
 }
 void MediaEngineTests::rejectsImageSmallerThanDescriptorOffset() {

@@ -6,10 +6,10 @@ Cross-platform C++20 / Qt 6 application for preparing MUXOS bootable USB media.
 - MUX black and neon-cyan UI.
 - ISO-9660 primary volume descriptor validation, including mirrored endian fields and volume geometry.
 - ISO system/volume identifiers, declared image capacity and logical block size inspection.
-- SHA-256 hashing in bounded 4 MiB chunks after structural validation; inspection runs in a background worker so large ISO files do not freeze the UI.
+- Lightweight ISO-9660 metadata inspection in a background worker; no full-image checksum is calculated.
 - Automated core tests for valid ISO metadata, digest calculation and malformed/truncated image rejection.
 - External-device discovery using PowerShell Storage cmdlets (Windows), lsblk/findmnt (Linux), and diskutil plist output (macOS).
-- Automatic external-device refresh every five seconds while the application is open; manual Rescan remains available.
+- Automatic external-device discovery runs until the first external device is found, then pauses; manual Rescan remains available.
 - Mounted USB drives remain visible for identification; this does not make them writable.
 - GitHub Actions build matrix for Windows, Ubuntu and macOS.
 - Platform-specific build output in `dist/windows`, `dist/linux`, and `dist/mac`.

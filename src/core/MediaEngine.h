@@ -1,6 +1,5 @@
 #pragma once
 #include "MediaDevice.h"
-#include <QByteArray>
 #include <QList>
 #include <QString>
 struct MediaImage {
@@ -11,7 +10,6 @@ struct MediaImage {
     quint64 sizeBytes = 0;
     quint64 volumeSpaceBytes = 0;
     quint32 logicalBlockSize = 0;
-    QByteArray sha256;
 };
 class MediaEngine final {
 public:

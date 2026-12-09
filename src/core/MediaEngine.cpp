@@ -1,5 +1,4 @@
 #include "MediaEngine.h"
-#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -61,7 +60,6 @@ QJsonDocument diskutilJson(const QStringList &args, QString *error) {
 bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *error) {
     constexpr qint64 sectorSize = 2048;
     constexpr qint64 pvdOffset = 16 * sectorSize;
-    constexpr qint64 hashChunkSize = 4 * 1024 * 1024;
     const auto fail = [error](const QString &message) {
         if (error) *error = message;
         return false;
@@ -117,20 +115,6 @@ bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *
     const quint64 volumeBytes = static_cast<quint64>(blocksLe) * blockSizeLe;
     if (blocksLe <= 16 || volumeBytes > static_cast<quint64>(fileSize))
         return fail(QStringLiteral("The ISO volume-space size exceeds the available image data."));
-    if (!file.seek(0))
-        return fail(QStringLiteral("Could not rewind the image before calculating SHA-256."));
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    qint64 bytesHashed = 0;
-    while (true) {
-        const QByteArray chunk = file.read(hashChunkSize);
-        if (chunk.isEmpty()) break;
-        hash.addData(chunk);
-        bytesHashed += chunk.size();
-    }
-    if (file.error() != QFileDevice::NoError)
-        return fail(QStringLiteral("Failed while reading the image: %1").arg(file.errorString()));
-    if (bytesHashed != fileSize || file.size() != fileSize)
-        return fail(QStringLiteral("The image changed or could not be read completely during inspection."));
     MediaImage inspected;
     inspected.path = info.absoluteFilePath();
     inspected.name = info.fileName();
@@ -139,7 +123,6 @@ bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *
     inspected.sizeBytes = static_cast<quint64>(fileSize);
     inspected.volumeSpaceBytes = volumeBytes;
     inspected.logicalBlockSize = blockSizeLe;
-    inspected.sha256 = hash.result().toHex();
     if (image) *image = inspected;
     return true;
 }
