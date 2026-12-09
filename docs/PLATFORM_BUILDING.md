@@ -9,6 +9,9 @@ The macOS job uses the Qt clang_64 kit and packages the app bundle with macdeplo
 ## Linux CI
 Ubuntu 24.04 installs CMake, Ninja, GCC and Qt 6 Widgets from its native packages. The project minimum is Qt 6.4 to match Ubuntu 24.04 and the WSL Ubuntu package baseline.
 
+## ISO inspection
+The core engine validates the ISO-9660 primary volume descriptor at sector 16, checks mirrored little-/big-endian volume geometry fields, requires 2048-byte logical blocks, and rejects declared volume sizes larger than the actual file. It extracts system and volume identifiers and calculates SHA-256 using bounded 4 MiB reads. Qt Test fixtures cover valid images and malformed/truncated inputs. These checks establish structural consistency; they do not prove that an image is bootable or trusted.
+
 ## Device discovery
 Windows uses PowerShell Storage cmdlets, Linux uses `lsblk` and `findmnt`, and macOS uses `diskutil` plist output. Mounted removable devices are intentionally listed with a mounted-state label so the user can identify their USB. No device is writable in this phase. Device enumeration must be tested on real hardware because USB bridges and OS versions report transport metadata differently.
 
@@ -23,12 +26,14 @@ Install the UCRT64 GCC/G++, CMake, Ninja and Qt 6 Widgets packages in the UCRT64
 1. Run **CMake: Select Configure Preset** from the Command Palette and choose **windows-ucrt64**.
 2. Run **CMake: Configure**. This generates the compilation database and CMake Tools supplies Qt's actual include paths and compiler flags to IntelliSense.
 3. Run **CMake: Build** or use the workspace task **MUX: Build (Windows MSYS2 UCRT64)**.
+4. Run `ctest --test-dir build/windows-ucrt64 --output-on-failure`.
 
 ### WSL Ubuntu
 Install `build-essential cmake ninja-build qt6-base-dev` inside Ubuntu. Open the repository using **WSL: Reopen Folder in WSL** so the VS Code window and CMake Tools run inside Linux.
 
 1. Run **CMake: Select Configure Preset** and choose **wsl-ubuntu**.
 2. Run **CMake: Configure**, then **CMake: Build** or use **MUX: Build (WSL Ubuntu)**.
+3. Run `ctest --test-dir build/wsl-ubuntu --output-on-failure`.
 
 The workspace settings copy the active preset's `compile_commands.json` to `build/compile_commands.json`. The C/C++ extension uses CMake Tools as its configuration provider; `.vscode/c_cpp_properties.json` supplies platform-specific Qt include paths as a fallback. Do not open the WSL build from ordinary Windows VS Code or reuse the Windows build directory in WSL.
 
@@ -44,4 +49,4 @@ The workspace settings copy the active preset's `compile_commands.json` to `buil
 7. Boot the test USB on UEFI hardware. Record firmware, boot menu result, and OS startup. Test legacy BIOS only if it is an explicit product requirement.
 8. If persistence is implemented, create a test file, reboot, and verify it survives.
 
-**Success criteria:** CI build and artifact upload pass for all three platforms; local MSYS2 and WSL builds pass; known-good/bad ISO cases behave correctly; real USB identification is correct and internal disks are excluded. USB-writing success is a separate gate requiring successful destructive-write, read-back, and real-hardware boot tests. Persistence success is a further separate gate.
+**Success criteria:** CI build and core tests pass for all three platforms; local MSYS2 and WSL builds pass; known-good/bad ISO cases behave correctly; real USB identification is correct and internal disks are excluded. USB-writing success is a separate gate requiring successful destructive-write, read-back, and real-hardware boot tests. Persistence success is a further separate gate.
