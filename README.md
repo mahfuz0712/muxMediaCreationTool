@@ -4,15 +4,15 @@ Cross-platform C++20 / Qt 6 application for preparing MUXOS bootable USB media.
 
 ## Implemented
 - MUX black and neon-cyan UI.
-- ISO-9660 primary volume descriptor validation.
-- SHA-256 hashing of selected ISO images.
+- Background ISO-9660 primary volume descriptor validation and SHA-256 hashing; large images no longer block the UI thread.
 - External-device discovery using PowerShell Storage cmdlets (Windows), lsblk/findmnt (Linux), and diskutil plist output (macOS).
+- Automatic USB device refresh while the application is open (5-second polling); manual Rescan remains available.
 - Mounted USB drives remain visible for identification; this does not make them writable.
 - GitHub Actions build matrix for Windows, Ubuntu and macOS.
 - Platform-specific build output in `dist/windows`, `dist/linux`, and `dist/mac`.
 
 ## Build
-Requirements: CMake 3.24+, Ninja, C++20 compiler, Qt 6.4+ Widgets.
+Requirements: CMake 3.24+, Ninja, C++20 compiler, Qt 6.4+ Widgets and Concurrent.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -23,7 +23,7 @@ cmake --build build
 Raw disk writing is deliberately disabled. The device list is discovery-only. Do not use this build to write USB devices. Enabling writes requires reviewed platform-specific volume locking/unmounting, administrator/root privilege handling, system-disk protection, capacity checks, cancellation semantics, flush and read-back verification. It must first pass destructive tests against disposable virtual disks and then test hardware.
 
 ## Build matrix
-Windows CI initializes MSVC 2022 and uses the matching Qt MSVC kit. macOS uses the Qt clang_64 kit and macdeployqt. Ubuntu 24.04 uses its native Qt 6 Widgets development package and Ninja.
+Windows CI initializes MSVC 2022 and uses the matching Qt MSVC kit. macOS uses the Qt clang_64 kit and macdeployqt. Ubuntu 24.04 uses its native Qt 6 Widgets and Concurrent development packages with Ninja.
 
 ## Rufus
 Rufus is a Windows-specific GPL-3.0-or-later application. This project currently uses Rufus as a behavioral/architecture reference and does not copy its source files. Any future reuse must pin the upstream commit and preserve all license notices and corresponding-source obligations.
@@ -31,7 +31,7 @@ Rufus is a Windows-specific GPL-3.0-or-later application. This project currently
 ## Local development environments
 
 ### Windows — MSYS2 UCRT64
-Install the UCRT64 C++ toolchain, CMake, Ninja and Qt 6 Widgets in the same MSYS2 UCRT64 environment. The default VS Code preset expects MSYS2 at C:/msys64.
+Install the UCRT64 C++ toolchain, CMake, Ninja and Qt 6 Widgets/Concurrent in the same MSYS2 UCRT64 environment. The default VS Code preset expects MSYS2 at C:/msys64.
 
 ```sh
 cmake --preset windows-ucrt64
