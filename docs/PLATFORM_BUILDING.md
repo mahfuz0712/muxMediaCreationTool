@@ -15,7 +15,22 @@ Windows uses PowerShell Storage cmdlets, Linux uses `lsblk` and `findmnt`, and m
 Linux system-disk filtering follows the backing-device chain reported by `lsblk --inverse`, which also handles common mapper/LVM layouts. This is a discovery safeguard, not a substitute for a second safety check immediately before any future write.
 
 ## Local VS Code environments
-The repository includes CMake configure/build presets for Windows MSYS2 UCRT64 and WSL Ubuntu. The Windows preset assumes C:/msys64/ucrt64; update it if MSYS2 is installed elsewhere. Install Qt 6 Widgets in the same environment as the compiler. The WSL preset assumes Ubuntu packages under /usr and must be used from a VS Code WSL window. CMake Tools provides the active preset's compile commands and include paths to cpptools.
+The repository includes CMake configure/build presets for Windows MSYS2 UCRT64 and WSL Ubuntu. Install the CMake Tools and C/C++ extensions recommended by the workspace.
+
+### Windows — MSYS2 UCRT64
+Install the UCRT64 GCC/G++, CMake, Ninja and Qt 6 Widgets packages in the UCRT64 environment. The preset and IntelliSense fallback assume MSYS2 is installed at `C:/msys64`; update both `CMakePresets.json` and `.vscode/c_cpp_properties.json` if it is elsewhere. Open the folder in ordinary Windows VS Code (not a WSL remote window).
+
+1. Run **CMake: Select Configure Preset** from the Command Palette and choose **windows-ucrt64**.
+2. Run **CMake: Configure**. This generates the compilation database and CMake Tools supplies Qt's actual include paths and compiler flags to IntelliSense.
+3. Run **CMake: Build** or use the workspace task **MUX: Build (Windows MSYS2 UCRT64)**.
+
+### WSL Ubuntu
+Install `build-essential cmake ninja-build qt6-base-dev` inside Ubuntu. Open the repository using **WSL: Reopen Folder in WSL** so the VS Code window and CMake Tools run inside Linux.
+
+1. Run **CMake: Select Configure Preset** and choose **wsl-ubuntu**.
+2. Run **CMake: Configure**, then **CMake: Build** or use **MUX: Build (WSL Ubuntu)**.
+
+The workspace settings copy the active preset's `compile_commands.json` to `build/compile_commands.json`. The C/C++ extension uses CMake Tools as its configuration provider; `.vscode/c_cpp_properties.json` supplies platform-specific Qt include paths as a fallback. Do not open the WSL build from ordinary Windows VS Code or reuse the Windows build directory in WSL.
 
 ## USB acceptance test plan
 **Do not test raw writes with valuable data or a disk containing backups.** Until the raw writer is implemented and independently reviewed, test only ISO validation and device discovery. The Start Writing button must remain disabled.
