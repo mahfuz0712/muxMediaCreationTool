@@ -1,39 +1,45 @@
 name: Build MUX Media Creation Tool
-
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
   build:
+    name: Build (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            qt_arch: win64_msvc2022_64
-            dist: windows
+          - os: windows-2022
+            platform: windows
           - os: ubuntu-24.04
-            qt_arch: linux_gcc_64
-            dist: linux
+            platform: linux
           - os: macos-14
-            qt_arch: clang_64
-            dist: mac
+            platform: mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: jurplel/install-qt-action@v4
+      - name: Configure MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
           host: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
-          target: 'desktop'
-          arch: ${{ matrix.qt_arch }}
+          target: desktop
+          arch: ${{ runner.os == 'Windows' && 'win64_msvc2022_64' || runner.os == 'macOS' && 'clang_64' || 'gcc_64' }}
           cache: true
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'Windows' && '-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl' || '' }}
       - name: Build
         run: cmake --build build --config Release
       - name: Deploy Qt on Windows
@@ -42,13 +48,20 @@ jobs:
         run: |
           $exe = Resolve-Path "dist/windows/MuxMediaCreationTool.exe"
           windeployqt --release --compiler-runtime $exe
+          Compress-Archive -Path "dist/windows/*" -DestinationPath "dist/mux-media-creation-tool-windows-x64.zip" -Force
       - name: Deploy Qt on macOS
         if: runner.os == 'macOS'
         run: |
           macdeployqt dist/mac/MuxMediaCreationTool.app -always-overwrite
+          ditto -c -k --sequesterRsrc --keepParent dist/mac/MuxMediaCreationTool.app dist/mux-media-creation-tool-macos.zip
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: tar -C dist/linux -czf dist/mux-media-creation-tool-linux-x64.tar.gz .
       - name: Upload platform artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mux-media-creation-tool-${{ matrix.dist }}
-          path: dist/${{ matrix.dist }}/
+          name: mux-media-creation-tool-${{ matrix.platform }}
+          path: |
+            dist/${{ matrix.platform }}/
+            dist/mux-media-creation-tool-${{ matrix.platform }}.*
           if-no-files-found: error
