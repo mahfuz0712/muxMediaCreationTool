@@ -27,7 +27,7 @@ ctest --test-dir build --output-on-failure
 Raw disk writing is deliberately disabled. The device list is discovery-only. Do not use this build to write USB devices. Enabling writes requires reviewed platform-specific volume locking/unmounting, administrator/root privilege handling, system-disk protection, capacity checks, cancellation semantics, flush and read-back verification. It must first pass destructive tests against disposable virtual disks and then test hardware.
 
 ## Build matrix
-Windows CI initializes MSVC 2022 and uses the matching Qt MSVC kit. Ubuntu 24.04 uses its native Qt 6 Widgets and Concurrent development package and Ninja. macOS is not a supported build or runtime target.
+Windows CI initializes MSVC 2022 and uses the matching Qt MSVC kit. Ubuntu 24.04 uses its native Qt 6 Widgets and Concurrent development package and Ninja.
 
 ## Rufus
 Rufus is a Windows-specific GPL-3.0-or-later application. This project currently uses Rufus as a behavioral/architecture reference and does not copy its source files. Any future reuse must pin the upstream commit and preserve all license notices and corresponding-source obligations.
