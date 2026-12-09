@@ -130,8 +130,8 @@ void MainWindow::buildInterface() {
     auto *cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(16, 14, 16, 14);
     cardLayout->setSpacing(8);
-    cardLayout->addWidget(label("ISO-9660 + SHA-256", "cardTitle"));
-    cardLayout->addWidget(label("The primary volume descriptor, volume geometry and SHA-256 digest are checked in a background worker.", "mutedText"));
+    cardLayout->addWidget(label("ISO METADATA", "cardTitle"));
+    cardLayout->addWidget(label("Basic ISO-9660 metadata is read without calculating a file checksum.", "mutedText"));
     imageDetails_ = label("NO IMAGE INSPECTED", "mutedText");
     imageDetails_->setWordWrap(true);
     imageDetails_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -185,8 +185,8 @@ void MainWindow::chooseIso() {
     imageValid_ = false;
     image_ = {};
     isoPath_->setText(path);
-    statusLabel_->setText("VERIFYING");
-    imageDetails_->setText("INSPECTING ISO-9660 STRUCTURE AND CALCULATING SHA-256...");
+    statusLabel_->setText("INSPECTING");
+    imageDetails_->setText("READING ISO-9660 METADATA...");
     progress_->setRange(0, 0);
 
     imageWatcher_->setFuture(QtConcurrent::run([path]() {
@@ -250,9 +250,11 @@ void MainWindow::onDeviceScanFinished() {
         deviceStatus_->setText(scan.error.isEmpty()
             ? "NO EXTERNAL USB DEVICES FOUND — AUTOMATIC DETECTION ACTIVE"
             : "DEVICE SCAN ERROR  /  " + scan.error);
+        if (!devicePollTimer_->isActive()) devicePollTimer_->start();
     } else {
+        devicePollTimer_->stop();
         deviceStatus_->setText(
-            QString("%1 EXTERNAL DEVICE(S) DETECTED  /  AUTO REFRESH ACTIVE")
+            QString("%1 EXTERNAL DEVICE(S) DETECTED  /  AUTO SCAN PAUSED — USE RESCAN WHEN NEEDED")
                 .arg(devices_.size()));
     }
 }
