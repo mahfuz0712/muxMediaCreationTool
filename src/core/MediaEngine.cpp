@@ -59,38 +59,88 @@ QJsonDocument diskutilJson(const QStringList &args, QString *error) {
 }
 
 bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *error) {
+    constexpr qint64 sectorSize = 2048;
+    constexpr qint64 pvdOffset = 16 * sectorSize;
+    constexpr qint64 hashChunkSize = 4 * 1024 * 1024;
+    const auto fail = [error](const QString &message) {
+        if (error) *error = message;
+        return false;
+    };
+    const auto readLe16 = [](const char *data) -> quint16 {
+        const auto b0 = static_cast<quint8>(data[0]), b1 = static_cast<quint8>(data[1]);
+        return static_cast<quint16>(b0 | (static_cast<quint16>(b1) << 8));
+    };
+    const auto readBe16 = [](const char *data) -> quint16 {
+        const auto b0 = static_cast<quint8>(data[0]), b1 = static_cast<quint8>(data[1]);
+        return static_cast<quint16>((static_cast<quint16>(b0) << 8) | b1);
+    };
+    const auto readLe32 = [](const char *data) -> quint32 {
+        const auto b0 = static_cast<quint8>(data[0]), b1 = static_cast<quint8>(data[1]);
+        const auto b2 = static_cast<quint8>(data[2]), b3 = static_cast<quint8>(data[3]);
+        return static_cast<quint32>(b0) | (static_cast<quint32>(b1) << 8)
+            | (static_cast<quint32>(b2) << 16) | (static_cast<quint32>(b3) << 24);
+    };
+    const auto readBe32 = [](const char *data) -> quint32 {
+        const auto b0 = static_cast<quint8>(data[0]), b1 = static_cast<quint8>(data[1]);
+        const auto b2 = static_cast<quint8>(data[2]), b3 = static_cast<quint8>(data[3]);
+        return (static_cast<quint32>(b0) << 24) | (static_cast<quint32>(b1) << 16)
+            | (static_cast<quint32>(b2) << 8) | static_cast<quint32>(b3);
+    };
+    if (error) error->clear();
     QFile file(path);
     const QFileInfo info(path);
-    if (!info.exists() || !info.isFile() || !file.open(QIODevice::ReadOnly)) {
-        if (error) *error = QStringLiteral("The selected image cannot be opened.");
-        return false;
-    }
-    if (info.size() < 17 * 2048) {
-        if (error) *error = QStringLiteral("The image is too small to be a valid ISO-9660 image.");
-        return false;
-    }
+    if (!info.exists() || !info.isFile() || !file.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("The selected image cannot be opened."));
+    const qint64 fileSize = file.size();
+    if (fileSize < pvdOffset + sectorSize)
+        return fail(QStringLiteral("The image is too small to contain an ISO-9660 primary volume descriptor."));
+    if (!file.seek(pvdOffset))
+        return fail(QStringLiteral("Could not seek to the ISO-9660 primary volume descriptor."));
+    const QByteArray descriptor = file.read(sectorSize);
+    if (descriptor.size() != sectorSize)
+        return fail(QStringLiteral("Could not read the complete ISO-9660 primary volume descriptor."));
+    if (static_cast<quint8>(descriptor.at(0)) != 1
+        || descriptor.mid(1, 5) != QByteArrayLiteral("CD001")
+        || static_cast<quint8>(descriptor.at(6)) != 1)
+        return fail(QStringLiteral("ISO-9660 primary volume descriptor not found at sector 16."));
+    const char *raw = descriptor.constData();
+    const quint32 blocksLe = readLe32(raw + 80), blocksBe = readBe32(raw + 84);
+    if (blocksLe == 0 || blocksLe != blocksBe)
+        return fail(QStringLiteral("The ISO volume-space size fields are invalid or inconsistent."));
+    const quint16 setLe = readLe16(raw + 120), setBe = readBe16(raw + 122);
+    const quint16 sequenceLe = readLe16(raw + 124), sequenceBe = readBe16(raw + 126);
+    const quint16 blockSizeLe = readLe16(raw + 128), blockSizeBe = readBe16(raw + 130);
+    if (setLe == 0 || setLe != setBe || sequenceLe == 0 || sequenceLe != sequenceBe || sequenceLe > setLe)
+        return fail(QStringLiteral("The ISO volume-set metadata is invalid or inconsistent."));
+    if (blockSizeLe != sectorSize || blockSizeLe != blockSizeBe)
+        return fail(QStringLiteral("Unsupported ISO logical block size. Expected 2048 bytes."));
+    const quint64 volumeBytes = static_cast<quint64>(blocksLe) * blockSizeLe;
+    if (blocksLe <= 16 || volumeBytes > static_cast<quint64>(fileSize))
+        return fail(QStringLiteral("The ISO volume-space size exceeds the available image data."));
+    if (!file.seek(0))
+        return fail(QStringLiteral("Could not rewind the image before calculating SHA-256."));
     QCryptographicHash hash(QCryptographicHash::Sha256);
-    QByteArray chunk;
-    while (!(chunk = file.read(4 * 1024 * 1024)).isEmpty()) hash.addData(chunk);
-    if (file.error() != QFileDevice::NoError) {
-        if (error) *error = file.errorString();
-        return false;
+    qint64 bytesHashed = 0;
+    while (true) {
+        const QByteArray chunk = file.read(hashChunkSize);
+        if (chunk.isEmpty()) break;
+        hash.addData(chunk);
+        bytesHashed += chunk.size();
     }
-    if (!file.seek(16 * 2048)) {
-        if (error) *error = QStringLiteral("Could not read ISO volume descriptor.");
-        return false;
-    }
-    const QByteArray pvd = file.read(7);
-    if (pvd.size() != 7 || pvd.at(0) != char(1) || pvd.mid(1, 5) != "CD001" || pvd.at(6) != char(1)) {
-        if (error) *error = QStringLiteral("ISO-9660 primary volume descriptor not found.");
-        return false;
-    }
-    if (image) {
-        image->path = info.absoluteFilePath();
-        image->name = info.fileName();
-        image->sizeBytes = static_cast<quint64>(info.size());
-        image->sha256 = hash.result().toHex();
-    }
+    if (file.error() != QFileDevice::NoError)
+        return fail(QStringLiteral("Failed while reading the image: %1").arg(file.errorString()));
+    if (bytesHashed != fileSize || file.size() != fileSize)
+        return fail(QStringLiteral("The image changed or could not be read completely during inspection."));
+    MediaImage inspected;
+    inspected.path = info.absoluteFilePath();
+    inspected.name = info.fileName();
+    inspected.systemIdentifier = QString::fromLatin1(descriptor.mid(8, 32)).trimmed();
+    inspected.volumeIdentifier = QString::fromLatin1(descriptor.mid(40, 32)).trimmed();
+    inspected.sizeBytes = static_cast<quint64>(fileSize);
+    inspected.volumeSpaceBytes = volumeBytes;
+    inspected.logicalBlockSize = blockSizeLe;
+    inspected.sha256 = hash.result().toHex();
+    if (image) *image = inspected;
     return true;
 }
 
