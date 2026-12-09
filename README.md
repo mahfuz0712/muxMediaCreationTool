@@ -4,19 +4,22 @@ Cross-platform C++20 / Qt 6 application for preparing MUXOS bootable USB media.
 
 ## Implemented
 - MUX black and neon-cyan UI.
-- ISO-9660 primary volume descriptor validation.
-- SHA-256 hashing of selected ISO images.
+- ISO-9660 primary volume descriptor validation, including mirrored endian fields and volume geometry.
+- ISO system/volume identifiers, declared image capacity and logical block size inspection.
+- SHA-256 hashing in bounded 4 MiB chunks after structural validation.
+- Automated core tests for valid ISO metadata, digest calculation and malformed/truncated image rejection.
 - External-device discovery using PowerShell Storage cmdlets (Windows), lsblk/findmnt (Linux), and diskutil plist output (macOS).
 - Mounted USB drives remain visible for identification; this does not make them writable.
 - GitHub Actions build matrix for Windows, Ubuntu and macOS.
 - Platform-specific build output in `dist/windows`, `dist/linux`, and `dist/mac`.
 
 ## Build
-Requirements: CMake 3.24+, Ninja, C++20 compiler, Qt 6.4+ Widgets.
+Requirements: CMake 3.24+, Ninja, C++20 compiler, Qt 6.4+ Widgets. Qt Test is required when `BUILD_TESTING=ON` (the default).
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 ## Safety status
@@ -36,6 +39,7 @@ Install the UCRT64 C++ toolchain, CMake, Ninja and Qt 6 Widgets in the same MSYS
 ```sh
 cmake --preset windows-ucrt64
 cmake --build --preset windows-ucrt64
+ctest --test-dir build/windows-ucrt64 --output-on-failure
 ```
 
 ### WSL Ubuntu
@@ -44,6 +48,7 @@ Install build-essential, cmake, ninja-build and qt6-base-dev inside WSL, then op
 ```sh
 cmake --preset wsl-ubuntu
 cmake --build --preset wsl-ubuntu
+ctest --test-dir build/wsl-ubuntu --output-on-failure
 ```
 
 CMake Tools supplies the active preset's compiler and Qt include paths to cpptools. If MSYS2 is installed outside C:/msys64, update CMakePresets.json.
