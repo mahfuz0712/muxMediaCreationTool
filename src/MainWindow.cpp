@@ -63,7 +63,7 @@ void MainWindow::buildInterface() {
   auto *intro = new QVBoxLayout;
   intro->setSpacing(5);
   intro->addWidget(label("Prepare your bootable drive.", "heroTitle"));
-  intro->addWidget(label("Inspect an ISO image and discover eligible external devices.", "mutedText"));
+  intro->addWidget(label("Inspect an ISO image and identify connected external USB devices.", "mutedText"));
   root->addLayout(intro);
   auto *grid = new QGridLayout;
   grid->setHorizontalSpacing(18);
@@ -148,9 +148,9 @@ void MainWindow::refreshDevices() {
   devices_ = MediaEngine::scanDevices(&error);
   for (const auto &device : devices_) deviceBox_->addItem(device.displayName(), device.id);
   if (devices_.isEmpty())
-    deviceStatus_->setText(error.isEmpty() ? "NO ELIGIBLE UNMOUNTED EXTERNAL DEVICES FOUND" : "DEVICE SCAN ERROR  /  " + error);
+    deviceStatus_->setText(error.isEmpty() ? "NO EXTERNAL USB DEVICES FOUND" : "DEVICE SCAN ERROR  /  " + error);
   else
-    deviceStatus_->setText(QString("%1 ELIGIBLE DEVICE(S) FOUND").arg(devices_.size()));
+    deviceStatus_->setText(QString("%1 EXTERNAL DEVICE(S) DETECTED").arg(devices_.size()));
 }
 void MainWindow::showAbout() {
   QMessageBox::about(this, "About MUX Media Creation Tool",
