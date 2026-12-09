@@ -6,6 +6,7 @@
 #include <QFutureWatcher>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -79,6 +80,12 @@ void MainWindow::buildInterface() {
     root->setSpacing(18);
 
     auto *top = new QHBoxLayout;
+    auto *appMark = label({});
+    appMark->setPixmap(QIcon(":/icons/mux-media-tool.svg").pixmap(48, 48));
+    appMark->setFixedSize(48, 48);
+    appMark->setToolTip("MUX Media Creation Tool");
+    top->addWidget(appMark, 0, Qt::AlignVCenter);
+
     auto *stack = new QVBoxLayout;
     stack->setSpacing(3);
     stack->addWidget(label("MUX MEDIA CREATION TOOL", "appTitle"));
