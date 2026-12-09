@@ -124,7 +124,7 @@ QList<MediaDevice> MediaEngine::scanDevices(QString *error) {
         QProcess backing;
         backing.start("lsblk",{"--inverse","--noheadings","--paths","--output","PATH",rootSource});
         if (backing.waitForFinished(5000))
-            rootBackingDevices=QString::fromLocal8Bit(backing.readAllStandardOutput()).split('\n',Qt::SkipEmptyParts);
+            rootBackingDevices=QString::fromLocal8Bit(backing.readAllStandardOutput()).split('\n',Qt::SkipEmptyParts);\n        for (auto &devicePath : rootBackingDevices) devicePath=devicePath.trimmed();
     }
     const auto blockDevices=doc.object().value("blockdevices").toArray();
     for (const auto v : blockDevices) {
