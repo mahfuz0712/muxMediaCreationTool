@@ -3,7 +3,7 @@
   "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
   "C_Cpp.errorSquiggles": "enabled",
   "cmake.useCMakePresets": "always",
-  "cmake.configureOnOpen": false,
+  "cmake.configureOnOpen": true,
   "cmake.configureOnEdit": false,
   "cmake.buildBeforeRun": true,
   "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
