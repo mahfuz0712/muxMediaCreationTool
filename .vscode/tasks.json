@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MUX: Configure (Windows MSYS2 UCRT64)",
+      "type": "shell",
+      "command": "cmake --preset windows-ucrt64",
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "windows": {
+        "command": "cmake --preset windows-ucrt64"
+      }
+    },
+    {
+      "label": "MUX: Build (Windows MSYS2 UCRT64)",
+      "type": "shell",
+      "command": "cmake --build --preset windows-ucrt64",
+      "dependsOn": "MUX: Configure (Windows MSYS2 UCRT64)",
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "MUX: Configure (WSL Ubuntu)",
+      "type": "shell",
+      "command": "cmake --preset wsl-ubuntu",
+      "linux": {
+        "command": "cmake --preset wsl-ubuntu"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "MUX: Build (WSL Ubuntu)",
+      "type": "shell",
+      "command": "cmake --build --preset wsl-ubuntu",
+      "dependsOn": "MUX: Configure (WSL Ubuntu)",
+      "problemMatcher": [
+        "$gcc"
+      ]
+    }
+  ]
+}
