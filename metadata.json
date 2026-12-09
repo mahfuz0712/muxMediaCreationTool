@@ -1,14 +1,14 @@
 {
   "name": "MUX Media Creation Tool",
   "id": "mux-media-creation-tool",
-  "version": "0.1.0",
-  "version_name": "Phase 1 - Foundation & UI",
-  "description": "A cross-platform MUX-styled desktop application for creating bootable USB media.",
+  "version": "0.2.0",
+  "version_name": "Phase 2 - ISO and device discovery",
+  "description": "Cross-platform MUX-styled ISO inspection and boot media preparation application.",
   "vendor": "MUXOS Project",
   "license": "GPL-3.0-or-later",
-  "homepage": "https://github.com/mahfuz0712/mux-media-creation-tool",
-  "platforms": ["windows-x86_64", "linux-x86_64", "macos-universal"],
+  "homepage": "https://github.com/mahfuz0712/muxMediaCreationTool",
+  "platforms": ["windows-x86_64", "linux-x86_64", "macos-x86_64"],
   "architecture": "C++20 + Qt 6 Widgets + CMake + Ninja",
-  "phase": 1,
-  "phase_status": "scaffold-and-ui-prototype"
+  "phase": 2,
+  "phase_status": "iso-validation-and-device-discovery"
 }
