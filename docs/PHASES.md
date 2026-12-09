@@ -7,12 +7,12 @@
 - Implement the first MUX black/cyan desktop UI.
 - Add ISO file selection UI.
 - Keep USB writing disabled until a safe backend exists.
-- Add CI builds for Windows, Linux and macOS.
+- Add CI builds for Windows and Linux.
 - Validate that Windows CI emits `dist/windows/MuxMediaCreationTool.exe`.
 
 ## Phase 2 — ISO & USB engine
 
-- Inspect ISO metadata and validate checksums.
+- Inspect ISO metadata without calculating a full-image checksum.
 - Enumerate removable devices using platform-specific backends.
 - Show model, capacity, bus, partitions and mount state.
 - Add privilege-separated raw-device access.
@@ -31,7 +31,6 @@
 
 - Windows portable package.
 - Linux packages (AppImage and/or DEB after dependency review).
-- macOS `.app`/DMG package.
 - Hardware and VM test matrix.
 - Reproducible release builds, checksums, documentation and release notes.
 
