@@ -7,12 +7,14 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Concurrent)
-if(WIN32)
+if(APPLE)
+  message(FATAL_ERROR "macOS is not a supported target. MUX Media Creation Tool supports Windows and Linux only.")
+elseif(WIN32)
   set(MUX_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/windows")
-elseif(APPLE)
-  set(MUX_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/mac")
-else()
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(MUX_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/linux")
+else()
+  message(FATAL_ERROR "Unsupported platform. MUX Media Creation Tool supports Windows and Linux only.")
 endif()
 add_library(MuxMediaCore STATIC src/core/MediaDevice.cpp src/core/MediaDevice.h src/core/MediaEngine.cpp src/core/MediaEngine.h)
 target_link_libraries(MuxMediaCore PUBLIC Qt6::Core)
@@ -25,9 +27,6 @@ set_target_properties(MuxMediaCreationTool PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${MUX_DIST_DIR}"
   RUNTIME_OUTPUT_DIRECTORY_DEBUG "${MUX_DIST_DIR}"
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MUX_DIST_DIR}"
-  MACOSX_BUNDLE TRUE
-  MACOSX_BUNDLE_GUI_IDENTIFIER "org.muxos.mediacreationtool"
-  MACOSX_BUNDLE_BUNDLE_NAME "MUX Media Creation Tool"
 )
 if(WIN32)
   set_target_properties(MuxMediaCreationTool PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -39,4 +38,4 @@ if(BUILD_TESTING)
   target_link_libraries(MuxMediaCoreTests PRIVATE MuxMediaCore Qt6::Test)
   add_test(NAME MuxMediaCoreTests COMMAND MuxMediaCoreTests)
 endif()
-install(TARGETS MuxMediaCreationTool BUNDLE DESTINATION . RUNTIME DESTINATION .)
+install(TARGETS MuxMediaCreationTool RUNTIME DESTINATION .)
