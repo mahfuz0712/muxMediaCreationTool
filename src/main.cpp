@@ -1,0 +1,28 @@
+#include "MainWindow.h"
+
+#include <QApplication>
+#include <QFile>
+#include <QFontDatabase>
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    QCoreApplication::setApplicationName("MUX Media Creation Tool");
+    QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setOrganizationName("MUXOS Project");
+
+    QFile styleFile(":/styles/mux.qss");
+    if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        app.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+    } else {
+        app.setStyleSheet(R"(
+            QWidget { background: #000000; color: #00D9F5; font-family: "Segoe UI", sans-serif; }
+            QPushButton { border: 1px solid #00D9F5; padding: 10px 16px; background: #02090B; }
+            QPushButton:hover { background: #06313A; }
+        )");
+    }
+
+    MainWindow window;
+    window.show();
+    return app.exec();
+}

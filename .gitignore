@@ -1,0 +1,12 @@
+/build/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+*.user
+*.suo
+*.pdb
+*.ilk
+.DS_Store
+Thumbs.db

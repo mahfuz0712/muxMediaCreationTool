@@ -1,0 +1,54 @@
+name: Build MUX Media Creation Tool
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            qt_arch: win64_msvc2022_64
+            dist: windows
+          - os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+            dist: linux
+          - os: macos-14
+            qt_arch: clang_64
+            dist: mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
+          target: 'desktop'
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Deploy Qt on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "dist/windows/MuxMediaCreationTool.exe"
+          windeployqt --release --compiler-runtime $exe
+      - name: Deploy Qt on macOS
+        if: runner.os == 'macOS'
+        run: |
+          macdeployqt dist/mac/MuxMediaCreationTool.app -always-overwrite
+      - name: Upload platform artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mux-media-creation-tool-${{ matrix.dist }}
+          path: dist/${{ matrix.dist }}/
+          if-no-files-found: error

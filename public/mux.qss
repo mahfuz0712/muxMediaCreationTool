@@ -1,0 +1,28 @@
+* { color: #00D9F5; font-family: "Segoe UI", "Noto Sans", sans-serif; }
+QWidget { background: #000000; }
+QMainWindow { background: #000000; }
+QLabel#appTitle { color: #00D9F5; font-size: 19px; font-weight: 700; letter-spacing: 2px; }
+QLabel#eyebrow { color: #4D9EAA; font-size: 10px; letter-spacing: 2px; }
+QLabel#heroTitle { color: #D9FBFF; font-size: 27px; font-weight: 600; }
+QLabel#mutedText { color: #75AEB7; font-size: 12px; }
+QLabel#sectionTitle { color: #B9F7FF; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+QLabel#stepNumber { border: 1px solid #00D9F5; color: #00D9F5; font-weight: 700; }
+QLabel#versionTag, QLabel#statusPill { border: 1px solid #087F91; padding: 7px 10px; color: #00D9F5; font-size: 10px; letter-spacing: 1px; }
+QLabel#warningText { color: #E7B95D; font-size: 10px; letter-spacing: 1px; }
+QFrame#rule { color: #075B68; background: #075B68; max-height: 1px; }
+QFrame#modeCard { border: 1px solid #075B68; background: #02090B; }
+QLabel#cardTitle { color: #00D9F5; font-weight: 700; font-size: 12px; }
+QLineEdit, QComboBox { background: #02090B; border: 1px solid #087F91; padding: 0 12px; selection-background-color: #00D9F5; selection-color: #000000; }
+QLineEdit:focus, QComboBox:focus { border: 1px solid #00D9F5; }
+QComboBox:disabled { color: #47747A; border-color: #17424A; }
+QPushButton { background: #02090B; border: 1px solid #087F91; padding: 9px 14px; font-weight: 700; letter-spacing: 1px; }
+QPushButton:hover { background: #06313A; border: 1px solid #00D9F5; }
+QPushButton:disabled { color: #47747A; border-color: #17424A; background: #030708; }
+QPushButton#primaryButton { background: #00D9F5; color: #001014; border: 1px solid #00D9F5; }
+QPushButton#primaryButton:hover { background: #72EDFF; }
+QPushButton#primaryButton:disabled { color: #416D74; background: #092027; border-color: #17424A; }
+QPushButton#textButton { border: none; color: #4D9EAA; }
+QProgressBar { background: #08242A; border: none; }
+QProgressBar::chunk { background: #00D9F5; }
+QMenuBar { background: #000000; }
+QToolTip { background: #02090B; color: #00D9F5; border: 1px solid #00D9F5; }
