@@ -214,12 +214,12 @@ void MainWindow::onImageInspectionFinished() {
 
     image_ = result.image;
     imageDetails_->setText(QStringLiteral(
-        "Volume: %1\nSystem: %2\nImage size: %3\nDeclared volume: %4\nLogical block: %5 bytes\nSHA-256: %6")
+        "Volume: %1\nSystem: %2\nImage size: %3\nDeclared volume: %4\nLogical block: %5 bytes")
         .arg(image_.volumeIdentifier.isEmpty() ? QStringLiteral("(not named)") : image_.volumeIdentifier,
              image_.systemIdentifier.isEmpty() ? QStringLiteral("(not specified)") : image_.systemIdentifier,
              formatBytes(image_.sizeBytes), formatBytes(image_.volumeSpaceBytes),
-             QString::number(image_.logicalBlockSize), QString::fromLatin1(image_.sha256)));
-    statusLabel_->setText("IMAGE VERIFIED — WRITING DISABLED");
+             QString::number(image_.logicalBlockSize)));
+    statusLabel_->setText("IMAGE READY — WRITING DISABLED");
 }
 
 void MainWindow::refreshDevices() {
@@ -262,7 +262,7 @@ void MainWindow::onDeviceScanFinished() {
 void MainWindow::showAbout() {
     QMessageBox::about(this, "About MUX Media Creation Tool",
         "MUX Media Creation Tool 0.3.0\n\nC++20 / Qt 6 cross-platform application.\n"
-        "ISO-9660 metadata validation and SHA-256 run in a background worker.\n"
-        "External-device discovery refreshes automatically.\n"
+        "Basic ISO-9660 metadata is read in a background worker; no file checksum is calculated.\n"
+        "Automatic device discovery pauses after an external device is found.\n"
         "Raw disk writing remains disabled pending platform safety validation.");
 }
