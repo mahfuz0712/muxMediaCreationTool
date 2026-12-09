@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Concurrent)
 if(WIN32)
   set(MUX_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/windows")
 elseif(APPLE)
@@ -18,7 +18,7 @@ add_library(MuxMediaCore STATIC src/core/MediaDevice.cpp src/core/MediaDevice.h 
 target_link_libraries(MuxMediaCore PUBLIC Qt6::Core)
 target_include_directories(MuxMediaCore PUBLIC "${CMAKE_SOURCE_DIR}/src/core")
 add_executable(MuxMediaCreationTool src/main.cpp src/MainWindow.cpp src/MainWindow.h src/ui/mux.qrc)
-target_link_libraries(MuxMediaCreationTool PRIVATE Qt6::Widgets MuxMediaCore)
+target_link_libraries(MuxMediaCreationTool PRIVATE Qt6::Widgets Qt6::Concurrent MuxMediaCore)
 target_include_directories(MuxMediaCreationTool PRIVATE "${CMAKE_SOURCE_DIR}/src")
 set_target_properties(MuxMediaCreationTool PROPERTIES
   OUTPUT_NAME "MuxMediaCreationTool"
