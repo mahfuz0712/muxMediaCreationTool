@@ -24,37 +24,6 @@ QJsonDocument commandJson(const QString &program, const QStringList &args, QStri
     return doc;
 }
 
-#ifdef Q_OS_MACOS
-QJsonDocument diskutilJson(const QStringList &args, QString *error) {
-    QProcess diskutil;
-    diskutil.start("/usr/sbin/diskutil", args);
-    if (!diskutil.waitForStarted(5000) || !diskutil.waitForFinished(20000)) {
-        if (error) *error = diskutil.errorString();
-        return {};
-    }
-    if (diskutil.exitStatus() != QProcess::NormalExit || diskutil.exitCode() != 0) {
-        if (error) *error = QString::fromLocal8Bit(diskutil.readAllStandardError()).trimmed();
-        return {};
-    }
-
-    QProcess plutil;
-    plutil.start("/usr/bin/plutil", {"-convert", "json", "-o", "-", "-"});
-    if (!plutil.waitForStarted(5000)) {
-        if (error) *error = plutil.errorString();
-        return {};
-    }
-    plutil.write(diskutil.readAllStandardOutput());
-    plutil.closeWriteChannel();
-    if (!plutil.waitForFinished(10000) || plutil.exitCode() != 0) {
-        if (error) *error = QString::fromLocal8Bit(plutil.readAllStandardError()).trimmed();
-        return {};
-    }
-    QJsonParseError parse;
-    const auto doc = QJsonDocument::fromJson(plutil.readAllStandardOutput(), &parse);
-    if (parse.error != QJsonParseError::NoError && error) *error = parse.errorString();
-    return doc;
-}
-#endif
 }
 
 bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *error) {
@@ -186,19 +155,6 @@ QList<MediaDevice> MediaEngine::scanDevices(QString *error) {
         }
         d.mounted=!d.mountPoints.isEmpty();
         if (d.removable && !d.systemDisk && d.sizeBytes) result.append(d);
-    }
-#elif defined(Q_OS_MACOS)
-    const auto doc=diskutilJson({"list","-plist","external","physical"},error);
-    for (const auto v : doc.object().value("AllDisksAndPartitions").toArray()) {
-        const auto o=v.toObject();
-        MediaDevice d;
-        d.id=o.value("DeviceIdentifier").toString();
-        d.path=QStringLiteral("/dev/r%1").arg(d.id);
-        d.model=d.id;
-        d.transport=QStringLiteral("external");
-        d.sizeBytes=static_cast<quint64>(o.value("Size").toDouble());
-        d.removable=true;
-        if (!d.id.isEmpty() && d.sizeBytes) result.append(d);
     }
 #else
     if (error) *error=QStringLiteral("Unsupported platform.");
