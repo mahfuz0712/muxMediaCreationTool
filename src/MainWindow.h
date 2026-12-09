@@ -19,6 +19,11 @@ struct ImageInspectionResult {
   QString error;
 };
 
+struct DeviceScanResult {
+  QList<MediaDevice> devices;
+  QString error;
+};
+
 class MainWindow final : public QMainWindow {
   Q_OBJECT
 public:
@@ -43,7 +48,7 @@ private:
   QPushButton *startButton_ = nullptr;
   QProgressBar *progress_ = nullptr;
   QFutureWatcher<ImageInspectionResult> *imageWatcher_ = nullptr;
-  QFutureWatcher<QList<MediaDevice>> *deviceWatcher_ = nullptr;
+  QFutureWatcher<DeviceScanResult> *deviceWatcher_ = nullptr;
   QTimer *devicePollTimer_ = nullptr;
   QList<MediaDevice> devices_;
   MediaImage image_;
