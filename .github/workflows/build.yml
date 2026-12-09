@@ -18,8 +18,6 @@ jobs:
             platform: windows
           - os: ubuntu-24.04
             platform: linux
-          - os: macos-15
-            platform: mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,13 +32,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes cmake ninja-build g++ qt6-base-dev
       - name: Install Qt
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
-          host: ${{ runner.os == 'macOS' && 'mac' || 'windows' }}
+          host: windows
           target: desktop
-          arch: ${{ runner.os == 'Windows' && 'win64_msvc2022_64' || 'clang_64' }}
+          arch: win64_msvc2022_64
           cache: true
       - name: Configure
         shell: bash
@@ -57,11 +55,6 @@ jobs:
           $exe = Resolve-Path "dist/windows/MuxMediaCreationTool.exe"
           windeployqt --release --compiler-runtime $exe
           Compress-Archive -Path "dist/windows/*" -DestinationPath "dist/mux-media-creation-tool-windows-x64.zip" -Force
-      - name: Deploy Qt on macOS
-        if: runner.os == 'macOS'
-        run: |
-          macdeployqt dist/mac/MuxMediaCreationTool.app -always-overwrite
-          ditto -c -k --sequesterRsrc --keepParent dist/mac/MuxMediaCreationTool.app dist/mux-media-creation-tool-macos.zip
       - name: Package Linux
         if: runner.os == 'Linux'
         run: tar -C dist/linux -czf dist/mux-media-creation-tool-linux-x64.tar.gz .
