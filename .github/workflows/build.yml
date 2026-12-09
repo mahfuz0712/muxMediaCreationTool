@@ -48,6 +48,8 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'Windows' && '-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl' || '' }}
       - name: Build
         run: cmake --build build --config Release
+      - name: Run core tests
+        run: ctest --test-dir build --output-on-failure
       - name: Deploy Qt on Windows
         if: runner.os == 'Windows'
         shell: pwsh
