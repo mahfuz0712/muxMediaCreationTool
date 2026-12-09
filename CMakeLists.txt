@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Concurrent)
 
 if(WIN32)
   set(MUX_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/windows")
@@ -26,7 +26,7 @@ add_executable(MuxMediaCreationTool
   src/core/MediaEngine.cpp
   src/core/MediaEngine.h
 )
-target_link_libraries(MuxMediaCreationTool PRIVATE Qt6::Widgets)
+target_link_libraries(MuxMediaCreationTool PRIVATE Qt6::Widgets Qt6::Concurrent)
 target_include_directories(MuxMediaCreationTool PRIVATE "${CMAKE_SOURCE_DIR}/src")
 set_target_properties(MuxMediaCreationTool PROPERTIES
   OUTPUT_NAME "MuxMediaCreationTool"
