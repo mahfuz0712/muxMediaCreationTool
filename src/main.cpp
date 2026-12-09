@@ -8,7 +8,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("MUX Media Creation Tool");
-    QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setApplicationVersion("0.3.0");
     QCoreApplication::setOrganizationName("MUXOS Project");
 
     QFile styleFile(":/styles/mux.qss");
