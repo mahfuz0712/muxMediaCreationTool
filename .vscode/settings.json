@@ -1,0 +1,18 @@
+{
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+  "C_Cpp.errorSquiggles": "enabled",
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": false,
+  "cmake.configureOnEdit": false,
+  "cmake.buildBeforeRun": true,
+  "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
+  "files.associations": {
+    "*.qss": "css",
+    "*.qrc": "xml"
+  },
+  "search.exclude": {
+    "**/build": true,
+    "**/dist": true
+  }
+}
