@@ -16,8 +16,20 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 else()
   message(FATAL_ERROR "Unsupported platform. MUX Media Creation Tool supports Windows and Linux only.")
 endif()
+# Write engine: std-only (no Qt) so it is unit-testable and usable from the privileged helper.
+add_library(MuxWriteEngine STATIC
+  src/core/write/Sha256.cpp src/core/write/Sha256.h
+  src/core/write/WriteTypes.h src/core/write/BlockDevice.h
+  src/core/write/WriteEngine.cpp src/core/write/WriteEngine.h
+  src/core/write/DeviceSafety.cpp src/core/write/DeviceSafety.h)
+if(UNIX)
+  target_sources(MuxWriteEngine PRIVATE src/core/write/PosixBlockDevice.cpp src/core/write/PosixBlockDevice.h)
+endif()
+target_include_directories(MuxWriteEngine PUBLIC "${CMAKE_SOURCE_DIR}/src/core/write")
+target_compile_features(MuxWriteEngine PUBLIC cxx_std_20)
+
 add_library(MuxMediaCore STATIC src/core/MediaDevice.cpp src/core/MediaDevice.h src/core/MediaEngine.cpp src/core/MediaEngine.h)
-target_link_libraries(MuxMediaCore PUBLIC Qt6::Core)
+target_link_libraries(MuxMediaCore PUBLIC Qt6::Core MuxWriteEngine)
 target_include_directories(MuxMediaCore PUBLIC "${CMAKE_SOURCE_DIR}/src/core")
 add_executable(MuxMediaCreationTool src/main.cpp src/MainWindow.cpp src/MainWindow.h src/ui/mux.qrc)
 target_link_libraries(MuxMediaCreationTool PRIVATE Qt6::Widgets Qt6::Concurrent MuxMediaCore)
@@ -37,5 +49,11 @@ if(BUILD_TESTING)
   add_executable(MuxMediaCoreTests tests/MediaEngineTests.cpp)
   target_link_libraries(MuxMediaCoreTests PRIVATE MuxMediaCore Qt6::Test)
   add_test(NAME MuxMediaCoreTests COMMAND MuxMediaCoreTests)
+  foreach(t WriteEngineTests DeviceSafetyTests)
+    add_executable(Mux${t} tests/${t}.cpp)
+    target_link_libraries(Mux${t} PRIVATE MuxWriteEngine Qt6::Test)
+    target_include_directories(Mux${t} PRIVATE tests)
+    add_test(NAME Mux${t} COMMAND Mux${t})
+  endforeach()
 endif()
 install(TARGETS MuxMediaCreationTool RUNTIME DESTINATION .)
