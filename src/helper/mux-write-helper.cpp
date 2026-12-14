@@ -187,6 +187,7 @@ int main(int argc, char **argv) {
     QString qerr;
     if (!MediaEngine::inspectImage(QString::fromStdString(imageProc), &inspected, &qerr))
         return refuse("image_invalid", qerr.toStdString());
+    if (!MediaEngine::isMuxOsImage(inspected, &qerr)) return refuse("not_muxos", qerr.toStdString());
     const std::uint64_t imageSize = inspected.sizeBytes;
 
     // ---- device facts + gates -----------------------------------------------------------------

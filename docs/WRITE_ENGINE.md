@@ -77,7 +77,7 @@ that proves it refuses) unless noted.
 - **G2 path grammar** – Linux `^/dev/(sd[a-z]{1,3}|mmcblk[0-9]{1,3})$`, Windows
   `^\\.\PhysicalDrive[0-9]{1,3}$`. Checked in the GUI, the helper and the
   backends. Linux additionally requires `lstat` → block device, not a symlink.
-- **G3 image checks** – ISO-9660 inspection ok, `image size <= device size`,
+- **G3 image checks** – ISO-9660 inspection ok, **muxOS only** (ISO volume label must start with `MUXOS`; the real build uses `MUXOS_0_1`; checked in the GUI and again in the helper; a label is a guard against mistakes, not a security boundary), `image size <= device size`,
   non-empty, regular file, and if a SHA-256 is supplied the whole file hashes to
   it before the first byte is written.
 - **G4 mounted partitions** – non-system mounts of the target are unmounted by
@@ -154,6 +154,8 @@ Linux loop devices (root only; CI runs them with sudo). "Hardware" = a real USB 
 | SHA-256 (NIST vectors, odd splits vs Qt) | yes | - | - |
 | Write engine: byte-exact write, padding, 512/4K sectors | yes | yes (temp files) | **not tested** |
 | Too small / read-only / empty / invalid image | yes | yes | not tested |
+| muxOS-only gate (label rule; helper refuses Ubuntu/Debian-live/Windows/unlabelled ISOs untouched) | yes | yes | - |
+| Download picks newest non-draft release incl. pre-releases (parsing) | yes | - | not tested against the live API |
 | Cancel before write, mid-write, during verify | yes | yes (helper over stdin, EOF) | not tested |
 | Write error, short writes, zero-progress, partial sector, flush failure | yes (injected) | - | not tested |
 | Verify failure (silent corruption), device removal in write/verify | yes (injected) | - | **not tested** (real unplug) |

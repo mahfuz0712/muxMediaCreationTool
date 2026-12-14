@@ -119,7 +119,7 @@ void MainWindow::buildInterface() {
     auto *intro = new QVBoxLayout;
     intro->setSpacing(5);
     intro->addWidget(label("Prepare your bootable drive.", "heroTitle"));
-    intro->addWidget(label("Pick or download the muxOS image, choose a USB stick, and write it. Everything on the stick is erased.", "mutedText"));
+    intro->addWidget(label("Pick or download the muxOS image, choose a USB stick, and write it. Only muxOS images are accepted. Everything on the stick is erased.", "mutedText"));
     root->addLayout(intro);
 
     auto *grid = new QGridLayout;
@@ -129,7 +129,7 @@ void MainWindow::buildInterface() {
 
     isoPath_ = new QLineEdit;
     isoPath_->setReadOnly(true);
-    isoPath_->setPlaceholderText("Choose a MUXOS or compatible ISO image...");
+    isoPath_->setPlaceholderText("Choose a muxOS ISO image...");
     isoPath_->setMinimumHeight(46);
     grid->addWidget(isoPath_, 1, 0);
 
@@ -226,7 +226,7 @@ void MainWindow::chooseIso() {
         return;
     }
     const QString path = QFileDialog::getOpenFileName(
-        this, "Select MUXOS ISO", {}, "ISO images (*.iso);;All files (*.*)");
+        this, "Select muxOS ISO", {}, "ISO images (*.iso);;All files (*.*)");
     if (path.isEmpty()) return;
     adoptImage(path);
 }
@@ -258,8 +258,19 @@ void MainWindow::onImageInspectionFinished() {
     progress_->setValue(0);
 
     const ImageInspectionResult result = imageWatcher_->result();
-    imageValid_ = result.valid;
+    QString muxError;
+    const bool muxos = result.valid && MediaEngine::isMuxOsImage(result.image, &muxError);
+    imageValid_ = muxos;
 
+    if (result.valid && !muxos) {
+        image_ = {};
+        expectedSha_.clear();
+        imageDetails_->setText("NOT A MUXOS IMAGE");
+        statusLabel_->setText("IMAGE REJECTED");
+        updateStartEnabled();
+        QMessageBox::warning(this, "Not a muxOS image", muxError);
+        return;
+    }
     if (!result.valid) {
         image_ = {};
         expectedSha_.clear();

@@ -5,12 +5,10 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 
-bool parseLatestRelease(const QByteArray &json, ReleaseAssets *out, QString *error) {
+namespace {
+bool parseOneRelease(const QJsonObject &release, ReleaseAssets *out, QString *error) {
     const auto fail = [error](const QString &m) { if (error) *error = m; return false; };
-    QJsonParseError pe;
-    const auto doc = QJsonDocument::fromJson(json, &pe);
-    if (pe.error != QJsonParseError::NoError || !doc.isObject()) return fail(QStringLiteral("The release information could not be read."));
-    const auto assets = doc.object().value("assets").toArray();
+    const auto assets = release.value("assets").toArray();
     const QRegularExpression isoRx(QString::fromLatin1(mux::release::kIsoAssetPattern));
     const QString suffix = QString::fromLatin1(mux::release::kChecksumSuffix);
     const auto httpsOnly = [](const QUrl &u) { return u.isValid() && u.scheme() == QLatin1String(mux::release::kAllowedScheme); };
@@ -34,6 +32,29 @@ bool parseLatestRelease(const QByteArray &json, ReleaseAssets *out, QString *err
     if (!httpsOnly(found.isoUrl) || !httpsOnly(found.checksumUrl)) return fail(QStringLiteral("The release links are not HTTPS."));
     if (out) *out = found;
     return true;
+}
+} // namespace
+
+bool parseLatestRelease(const QByteArray &json, ReleaseAssets *out, QString *error) {
+    QJsonParseError pe;
+    const auto doc = QJsonDocument::fromJson(json, &pe);
+    if (pe.error != QJsonParseError::NoError || (!doc.isObject() && !doc.isArray())) {
+        if (error) *error = QStringLiteral("The release information could not be read.");
+        return false;
+    }
+    if (doc.isObject()) return parseOneRelease(doc.object(), out, error);
+    // A list of releases, newest first: take the first non-draft one that is complete.
+    QString firstError = QStringLiteral("No muxOS release has been published yet.");
+    bool any = false;
+    for (const auto &v : doc.array()) {
+        const auto r = v.toObject();
+        if (r.value("draft").toBool()) continue;
+        QString e;
+        if (parseOneRelease(r, out, &e)) return true;
+        if (!any) { firstError = e; any = true; }
+    }
+    if (error) *error = firstError;
+    return false;
 }
 
 QString parseSha256File(const QByteArray &text, const QString &isoName) {

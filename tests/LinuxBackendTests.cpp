@@ -349,6 +349,19 @@ private slots:
         limited << "--allow-large";
         QCOMPARE(runHelper(MUX_TEST_HELPER, limited).result["status"].toString(), QString("ok"));
     }
+    void helperRefusesValidIsosThatAreNotMuxOs() {
+        const QString dev = path("o.dev");
+        { QFile d(dev); QVERIFY(d.open(QIODevice::WriteOnly)); d.resize(4 * 1024 * 1024); }
+        for (const char *label : {"Ubuntu 24.04", "d-live 13.0.0 st amd64", "Win11_24H2", ""}) {
+            auto iso = makeIso(1024 * 1024);
+            iso.replace(16 * kSector + 40, 32, QByteArray(label).leftJustified(32, ' '));
+            writeAll(path("other.iso"), iso);
+            const auto r = runHelper(MUX_TEST_HELPER, testArgs(path("other.iso"), dev, "testfile", 4 * 1024 * 1024));
+            QCOMPARE(r.result["code"].toString(), QString("not_muxos"));
+            QVERIFY(!r.result["deviceModified"].toBool());
+            QVERIFY2(readAll(dev).count('\0') == readAll(dev).size(), label);
+        }
+    }
     void helperRejectsNonIsoAndMissingImages() {
         const QString dev = path("n.dev");
         { QFile d(dev); QVERIFY(d.open(QIODevice::WriteOnly)); d.resize(4 * 1024 * 1024); }

@@ -23,6 +23,9 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+## muxOS only
+This tool writes **muxOS images only**. The ISO-9660 volume label must start with `MUXOS` (for example `MUXOS-0.1.0`); any other image, including other Linux distributions and Windows, is rejected by both the GUI and the privileged helper. The label is a guard against picking the wrong file, not a security boundary: anyone can label an image `MUXOS`. When building the ISO set it explicitly (live-build: `lb config --iso-volume "MUXOS-<version>"`, 32 characters at most).
+
 ## Writing a stick (Linux)
 Status: **implemented and tested on temp files, fixture trees and Linux loop devices; not yet tested on a real USB stick.**
 See `docs/WRITE_ENGINE.md` for the threat model, every gate and the full tested / not-tested table.
@@ -36,7 +39,7 @@ See `docs/WRITE_ENGINE.md` for the threat model, every gate and the full tested 
 - **Secure Boot is not supported by muxOS yet.** Turn it off in the firmware settings.
 
 ### Not supported (honest list)
-ISO-mode extraction (FAT32/NTFS + bootloader install), Windows installation media (`install.wim` > 4 GiB), non-hybrid ISOs, persistence partitions, Windows writing, macOS, ARM. Do not use this tool for those.
+ISO-mode extraction (FAT32/NTFS + bootloader install), any non-muxOS image, non-hybrid ISOs, persistence partitions, Windows writing, macOS, ARM. Do not use this tool for those.
 
 ### Install (Linux)
 ```sh

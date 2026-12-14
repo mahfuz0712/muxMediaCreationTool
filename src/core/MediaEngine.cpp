@@ -30,6 +30,15 @@ QJsonDocument commandJson(const QString &program, const QStringList &args, QStri
 
 }
 
+bool MediaEngine::isMuxOsImage(const MediaImage &image, QString *error) {
+    if (image.volumeIdentifier.startsWith(QStringLiteral("MUXOS"), Qt::CaseInsensitive)) return true;
+    if (error)
+        *error = QStringLiteral("This tool only writes muxOS images. The image is labelled \"%1\", not \"MUXOS…\". "
+                                "Other operating systems are not supported.")
+                     .arg(image.volumeIdentifier.isEmpty() ? QStringLiteral("(no label)") : image.volumeIdentifier);
+    return false;
+}
+
 bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *error) {
     constexpr qint64 sectorSize = 2048;
     constexpr qint64 pvdOffset = 16 * sectorSize;

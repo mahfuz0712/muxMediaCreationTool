@@ -18,6 +18,9 @@ struct ScanOptions {
 
 class MediaEngine final {
 public:
+    // This tool writes muxOS images only. The ISO-9660 volume label must start with "MUXOS"
+    // (case-insensitive). A guard against writing the wrong ISO, not a security boundary.
+    static bool isMuxOsImage(const MediaImage &image, QString *error = nullptr);
     static bool inspectImage(const QString &path, MediaImage *image, QString *error = nullptr);
     static QList<MediaDevice> scanDevices(QString *error = nullptr, const ScanOptions &options = {});
 };

@@ -42,10 +42,28 @@ private slots:
         const auto json = release(asset("muxos-1-amd64.iso", "https://e.org/x") + "," + asset("muxos-2-amd64.iso.sha256", "https://e.org/s"));
         QVERIFY(!parseLatestRelease(json, nullptr, &err));
     }
+    void listPicksNewestCompleteNonDraftIncludingPrereleases() {
+        const auto rel = [](const QString &tag, bool draft, bool pre, const QString &assets) {
+            return QStringLiteral("{\"tag_name\":\"%1\",\"draft\":%2,\"prerelease\":%3,\"assets\":[%4]}").arg(tag, draft ? "true" : "false", pre ? "true" : "false", assets);
+        };
+        const QString good2 = asset("muxos-0.2-amd64.iso", "https://e.org/2.iso") + "," + asset("muxos-0.2-amd64.iso.sha256", "https://e.org/2.sha");
+        const QString good1 = asset("muxos-0.1-amd64.iso", "https://e.org/1.iso") + "," + asset("muxos-0.1-amd64.iso.sha256", "https://e.org/1.sha");
+        const QString noSum = asset("muxos-0.3-amd64.iso", "https://e.org/3.iso");
+        // draft 0.4 skipped, incomplete 0.3 skipped, pre-release 0.2 accepted (alpha releases are pre-releases)
+        const QByteArray json = "[" + rel("v0.4", true, false, good2).toUtf8() + "," + rel("v0.3", false, true, noSum).toUtf8() + ","
+                                + rel("v0.2", false, true, good2).toUtf8() + "," + rel("v0.1", false, false, good1).toUtf8() + "]";
+        ReleaseAssets a; QString err;
+        QVERIFY2(parseLatestRelease(json, &a, &err), qPrintable(err));
+        QCOMPARE(a.isoName, QString("muxos-0.2-amd64.iso"));
+    }
+    void emptyListSaysNothingPublished() {
+        QString err;
+        QVERIFY(!parseLatestRelease("[]", nullptr, &err));
+        QVERIFY(err.contains("No muxOS release"));
+    }
     void refusesGarbage() {
         QString err;
         QVERIFY(!parseLatestRelease("not json", nullptr, &err));
-        QVERIFY(!parseLatestRelease("[]", nullptr, &err));
     }
     void parsesChecksumFileForms() {
         QCOMPARE(parseSha256File(hex.toUtf8(), "x.iso"), hex);
