@@ -49,6 +49,7 @@ private slots:
     void rejectsUnsupportedLogicalBlockSize();
     void rejectsDeclaredVolumeLargerThanFile();
     void rejectsMissingFile();
+    void acceptsOnlyMuxOsLabels();
 };
 void MediaEngineTests::validImageReturnsMetadata() {
     QTemporaryDir directory;
@@ -127,5 +128,19 @@ void MediaEngineTests::rejectsMissingFile() {
     QVERIFY(!MediaEngine::inspectImage(directory.filePath(QStringLiteral("missing.iso")), nullptr, &error));
     QVERIFY(error.contains(QStringLiteral("cannot be opened")));
 }
+void MediaEngineTests::acceptsOnlyMuxOsLabels() {
+    MediaImage image;
+    for (const char *ok : {"MUXOS", "muxos-0.1.0", "MUXOS_TEST", "MuxOS 1"}) {
+        image.volumeIdentifier = QString::fromLatin1(ok);
+        QVERIFY2(MediaEngine::isMuxOsImage(image), ok);
+    }
+    for (const char *bad : {"", "d-live 13.0.0 st amd64", "Ubuntu 24.04", "Fedora-WS-Live", "ARCH_202612", "XMUXOS", "MUX OS", "Win11_24H2"}) {
+        image.volumeIdentifier = QString::fromLatin1(bad);
+        QString error;
+        QVERIFY2(!MediaEngine::isMuxOsImage(image, &error), bad);
+        QVERIFY(error.contains(QStringLiteral("muxOS")));
+    }
+}
+
 QTEST_GUILESS_MAIN(MediaEngineTests)
 #include "MediaEngineTests.moc"

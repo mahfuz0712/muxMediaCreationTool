@@ -5,6 +5,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#ifdef Q_OS_LINUX
+#include "DeviceSafety.h"
+#include "LinuxDeviceProbe.h"
+#endif
 
 namespace {
 QJsonDocument commandJson(const QString &program, const QStringList &args, QString *error) {
@@ -24,6 +28,15 @@ QJsonDocument commandJson(const QString &program, const QStringList &args, QStri
     return doc;
 }
 
+}
+
+bool MediaEngine::isMuxOsImage(const MediaImage &image, QString *error) {
+    if (image.volumeIdentifier.startsWith(QStringLiteral("MUXOS"), Qt::CaseInsensitive)) return true;
+    if (error)
+        *error = QStringLiteral("This tool only writes muxOS images. The image is labelled \"%1\", not \"MUXOS…\". "
+                                "Other operating systems are not supported.")
+                     .arg(image.volumeIdentifier.isEmpty() ? QStringLiteral("(no label)") : image.volumeIdentifier);
+    return false;
 }
 
 bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *error) {
@@ -96,7 +109,7 @@ bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *
     return true;
 }
 
-QList<MediaDevice> MediaEngine::scanDevices(QString *error) {
+QList<MediaDevice> MediaEngine::scanDevices(QString *error, const ScanOptions &options) {
     QList<MediaDevice> result;
 #ifdef Q_OS_WIN
     const QString script = "$ErrorActionPreference='Stop'; Get-Disk | ForEach-Object { $d=$_; $mounted=$false; try { $mounted=@(Get-Partition -DiskNumber $d.Number | Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -or $_.Path }).Count -gt 0 } catch {}; [pscustomobject]@{Number=$d.Number;Name=$d.FriendlyName;Size=$d.Size;BusType=[string]$d.BusType;IsBoot=$d.IsBoot;IsSystem=$d.IsSystem;Mounted=$mounted} } | ConvertTo-Json -Compress";
@@ -116,45 +129,28 @@ QList<MediaDevice> MediaEngine::scanDevices(QString *error) {
         if (d.removable && !d.systemDisk && d.sizeBytes) result.append(d);
     }
 #elif defined(Q_OS_LINUX)
-    const auto doc=commandJson("lsblk",{"--json","--bytes","--output","NAME,PATH,SIZE,MODEL,TRAN,RM,TYPE,MOUNTPOINTS"},error);
-    QString rootSource;
-    QProcess root;
-    root.start("findmnt",{"-n","-o","SOURCE","/"});
-    if (root.waitForFinished(3000)) rootSource=QString::fromLocal8Bit(root.readAllStandardOutput()).trimmed();
-    QStringList rootBackingDevices;
-    if (!rootSource.isEmpty()) {
-        QProcess backing;
-        backing.start("lsblk",{"--inverse","--noheadings","--paths","--output","PATH",rootSource});
-        if (backing.waitForFinished(5000))
-            rootBackingDevices=QString::fromLocal8Bit(backing.readAllStandardOutput()).split('\n',Qt::SkipEmptyParts);
-        for (auto &devicePath : rootBackingDevices) devicePath=devicePath.trimmed();
-    }
-    const auto blockDevices=doc.object().value("blockdevices").toArray();
-    for (const auto v : blockDevices) {
-        const auto o=v.toObject();
-        if (o.value("type").toString()!="disk") continue;
+    // Discovery uses the same probe and the same gate function as the privileged writer, so the
+    // list can never offer a disk that the writer would refuse for a listing-time reason.
+    Q_UNUSED(commandJson)
+    const mux::write::LinuxDeviceProbe probe;
+    mux::write::SafetyPolicy policy;
+    policy.allowLargeDisks = true; // large disks are flagged below instead of silently hidden
+    for (const auto &path : probe.listDiskPaths()) {
+        std::string probeError;
+        const auto facts = probe.probe(path, options.imagePath.toStdString(), probeError);
+        if (!facts || mux::write::evaluateDevice(*facts, policy)) continue;
         MediaDevice d;
-        d.id=o.value("name").toString();
-        d.path=o.value("path").toString();
-        d.model=o.value("model").toString().trimmed();
-        d.transport=o.value("tran").toString();
-        d.sizeBytes=static_cast<quint64>(o.value("size").toDouble());
-        d.removable=o.value("rm").toInt()==1 || d.transport.compare("usb",Qt::CaseInsensitive)==0;
-        d.systemDisk=rootBackingDevices.contains(d.path);
-        QJsonArray stack{o};
-        while (!stack.isEmpty()) {
-            const auto current=stack.takeAt(0).toObject();
-            const auto mounts=current.value("mountpoints");
-            if (mounts.isArray()) {
-                for (const auto m : mounts.toArray())
-                    if (m.isString() && !m.toString().isEmpty()) d.mountPoints.append(m.toString());
-            } else if (current.value("mountpoint").isString() && !current.value("mountpoint").toString().isEmpty()) {
-                d.mountPoints.append(current.value("mountpoint").toString());
-            }
-            for (const auto child : current.value("children").toArray()) stack.append(child.toObject());
-        }
-        d.mounted=!d.mountPoints.isEmpty();
-        if (d.removable && !d.systemDisk && d.sizeBytes) result.append(d);
+        d.id = QString::fromStdString(facts->shortName);
+        d.path = QString::fromStdString(facts->path);
+        d.model = QString::fromStdString(facts->model);
+        d.transport = facts->usbBus ? QStringLiteral("usb") : QStringLiteral("removable");
+        d.sizeBytes = facts->sizeBytes;
+        d.removable = true;
+        d.large = facts->sizeBytes > mux::write::SafetyPolicy{}.maxDiskBytes;
+        for (const auto &m : facts->mountedAt) d.mountPoints.append(QString::fromStdString(m));
+        d.mounted = !d.mountPoints.isEmpty();
+        if (d.large && !options.includeLargeDisks) continue;
+        result.append(d);
     }
 #else
     if (error) *error=QStringLiteral("Unsupported platform.");

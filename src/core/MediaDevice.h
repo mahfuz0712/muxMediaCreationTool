@@ -12,6 +12,7 @@ struct MediaDevice {
     bool removable = false;
     bool systemDisk = false;
     bool mounted = false;
+    bool large = false; // above the default size limit; only listed when "show large disks" is on
     QStringList mountPoints;
     QString displayName() const;
 };

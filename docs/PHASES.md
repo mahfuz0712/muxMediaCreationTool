@@ -19,7 +19,7 @@
 - Add safe target confirmation and system-disk protection.
 - Implement image writing with cancellation and progress reporting.
 
-## Phase 3 — Advanced features
+## Phase 3 — Write engine (Linux DD mode) and advanced features
 
 - UEFI/GPT and hybrid ISO compatibility.
 - MUXOS Live USB persistence partition/layout.

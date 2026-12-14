@@ -10,7 +10,7 @@ Ubuntu 24.04 installs CMake, Ninja, GCC and Qt 6 Widgets from its native package
 The core engine validates the ISO-9660 primary volume descriptor at sector 16, checks mirrored little-/big-endian volume geometry fields, requires 2048-byte logical blocks, and rejects declared volume sizes larger than the actual file. It extracts system and volume identifiers; it does not calculate a full-image checksum. Qt Test fixtures cover valid images and malformed/truncated inputs. These checks establish structural consistency; they do not prove that an image is bootable or trusted.
 
 ## Device discovery
-Windows uses PowerShell Storage cmdlets and Linux uses `lsblk` and `findmnt`. Mounted removable devices are intentionally listed with a mounted-state label so the user can identify their USB. No device is writable in this phase. Device enumeration must be tested on real hardware because USB bridges and OS versions report transport metadata differently.
+Windows uses PowerShell Storage cmdlets and Linux uses `lsblk` and `findmnt`. Mounted removable devices are intentionally listed with a mounted-state label so the user can identify their USB. On Linux, discovery reads sysfs and /proc/self/mountinfo directly (the same probe the privileged helper uses); on Windows it still uses PowerShell and the writer is not implemented. Device enumeration must be tested on real hardware because USB bridges and OS versions report transport metadata differently.
 
 Linux system-disk filtering follows the backing-device chain reported by `lsblk --inverse`, which also handles common mapper/LVM layouts. This is a discovery safeguard, not a substitute for a second safety check immediately before any future write.
 
