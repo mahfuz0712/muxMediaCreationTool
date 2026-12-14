@@ -7,7 +7,7 @@ Windows and Linux C++20 / Qt 6 application for preparing MUXOS bootable USB medi
 - ISO-9660 primary volume descriptor validation, including mirrored endian fields and volume geometry.
 - ISO system/volume identifiers, declared image capacity and logical block size inspection.
 - Lightweight ISO-9660 metadata inspection in a background worker; no full-image checksum is calculated.
-- Automated core tests for valid ISO metadata, digest calculation and malformed/truncated image rejection.
+- Automated tests for ISO metadata, the write engine (fault injection), device safety gates, the Linux probe/helper and release parsing.
 - External-device discovery using PowerShell Storage cmdlets (Windows) and lsblk/findmnt (Linux).
 - Automatic external-device discovery runs until the first external device is found, then pauses; manual Rescan remains available.
 - Mounted USB drives remain visible for identification; this does not make them writable.
@@ -23,14 +23,48 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## Safety status
-Raw disk writing is deliberately disabled. The device list is discovery-only. Do not use this build to write USB devices. Enabling writes requires reviewed platform-specific volume locking/unmounting, administrator/root privilege handling, system-disk protection, capacity checks, cancellation semantics, flush and read-back verification. It must first pass destructive tests against disposable virtual disks and then test hardware.
+## Writing a stick (Linux)
+Status: **implemented and tested on temp files, fixture trees and Linux loop devices; not yet tested on a real USB stick.**
+See `docs/WRITE_ENGINE.md` for the threat model, every gate and the full tested / not-tested table.
+
+- Mode: raw block copy (dd style) of a hybrid ISO to the whole disk. The muxOS ISO is hybrid, so the stick boots as the ISO's own MBR/GPT layout dictates.
+- The GUI never runs as root. `mux-write-helper` is started with `pkexec`, re-validates the ISO and the device itself, unmounts partitions, writes 4 MiB sector-aligned chunks with `O_DIRECT`, flushes, reads the device back and compares SHA-256 with the image.
+- Only removable/USB disks are listed. The system disk (including LVM/dm backing), any disk with a system mount or swap, the disk holding the ISO file, read-only disks and disks over 256 GiB (unless "show large disks" + extra confirmation) are refused. You must type the device name to confirm.
+- Cancel stops at the next 4 MiB boundary. A cancelled or failed write leaves the stick **unusable until it is written again**; the app says so.
+- Image sources: a local ISO (a sibling `<name>.iso.sha256` is used automatically) or "Download latest", which fetches the release from the URL in `src/core/ReleaseConfig.h` and refuses anything that does not match its published `.sha256`.
+- **Windows: not implemented.** Windows builds can inspect ISOs and list USB disks; Start Writing stays disabled. Use Rufus or balenaEtcher in DD mode meanwhile.
+- **Secure Boot is not supported by muxOS yet.** Turn it off in the firmware settings.
+
+### Not supported (honest list)
+ISO-mode extraction (FAT32/NTFS + bootloader install), Windows installation media (`install.wim` > 4 GiB), non-hybrid ISOs, persistence partitions, Windows writing, macOS, ARM. Do not use this tool for those.
+
+### Install (Linux)
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build && sudo cmake --install build
+```
+This installs the helper to `/usr/libexec/mux-media-creation-tool/` and the polkit action to `/usr/share/polkit-1/actions/`. A developer build can run `dist/linux/MuxMediaCreationTool`; it finds `dist/linux/mux-write-helper` next to itself and `pkexec` asks for the password with a generic prompt.
+
+### Troubleshooting
+- **Stick does not appear in the list**: press RESCAN; it must be a USB or removable disk, not a partition, not the disk holding the ISO, and under 256 GiB (tick "show large disks" otherwise).
+- **"Administrator authentication was cancelled"**: nothing was written. Make sure `pkexec` (polkit) is installed and a polkit agent is running in your desktop session.
+- **The PC ignores the stick**: open the firmware boot menu (usually F12, F10, Esc or F2 right after power-on) and pick the USB entry (UEFI one if there are two). Turn **Secure Boot off**.
+- **Write succeeded but boots badly**: try another USB port or stick; as a fallback write the same ISO in DD mode with Rufus or balenaEtcher.
+- **Verification failed**: the data read back differs from the image; the stick or port is faulty. Do not boot from it.
+- **Device is busy / cannot unmount**: close file managers and terminals using the stick and try again; the tool never force-unmounts.
+
+## Tests
+```sh
+ctest --test-dir build --output-on-failure
+sudo ctest --test-dir build -R MuxLinuxBackendTests --output-on-failure   # also runs the real loop-device tests
+```
+Without root the loop-device tests are reported as SKIPPED (not passed). No test touches a real disk.
 
 ## Build matrix
 Windows CI initializes MSVC 2022 and uses the matching Qt MSVC kit. Ubuntu 24.04 uses its native Qt 6 Widgets and Concurrent development package and Ninja.
 
 ## Rufus
-Rufus is a Windows-specific GPL-3.0-or-later application. This project currently uses Rufus as a behavioral/architecture reference and does not copy its source files. Any future reuse must pin the upstream commit and preserve all license notices and corresponding-source obligations.
+Rufus is a Windows-specific GPL-3.0-or-later application. This project uses Rufus only as a behavioral reference; the write engine, probe and helper are independent implementations and no Rufus source file has been copied or adapted (see THIRD_PARTY_NOTICES.md). Any future reuse must pin the upstream commit and preserve all license notices and corresponding-source obligations.
 
 ## Local development environments
 

@@ -146,6 +146,30 @@ prints one JSON object per line on stdout:
 
 ## 8. Status table
 
-| Area | Unit tested | Virtual disk / loop | Real hardware |
+"Unit" = automated, no disk. "Virtual" = automated against temp files, fixture sysfs trees or real
+Linux loop devices (root only; CI runs them with sudo). "Hardware" = a real USB stick on a real machine.
+
+| Area | Unit | Virtual | Hardware |
 |---|---|---|---|
-| (filled in as work lands — see README) | | | |
+| SHA-256 (NIST vectors, odd splits vs Qt) | yes | - | - |
+| Write engine: byte-exact write, padding, 512/4K sectors | yes | yes (temp files) | **not tested** |
+| Too small / read-only / empty / invalid image | yes | yes | not tested |
+| Cancel before write, mid-write, during verify | yes | yes (helper over stdin, EOF) | not tested |
+| Write error, short writes, zero-progress, partial sector, flush failure | yes (injected) | - | not tested |
+| Verify failure (silent corruption), device removal in write/verify | yes (injected) | - | **not tested** (real unplug) |
+| Bounded memory (512 MiB image, RSS < +64 MiB) | yes | yes | - |
+| Gates G1 (system disk, system mount, holds ISO, non-removable, holders, large disk, read-only, partitions) | yes (one test each) | yes (fixture sysfs; helper refuses without touching the file) | not tested on real system disks |
+| dm/LVM root resolves to its backing disk | - | yes (fixture tree only) | **not tested** on a real LVM/LUKS machine |
+| Swap-on-target detection | no (code exists, untested) | no | no |
+| G2 path grammar / symlink / regular-file refusal | yes | yes | - |
+| G5 token + typed name, stale size/model | yes | yes | - |
+| Real block-device path: O_EXCL\|O_DIRECT, BLK ioctls, unmount, write, read-back | - | yes (loop device, root) | **not tested** on USB bridges |
+| Unmount of a mounted target before writing | - | yes (ext4 on loop) | not tested (udisks automount races) |
+| Refusing a system mount on the target without unmounting it | - | yes (loop mounted on /opt) | - |
+| pkexec / polkit prompt, helper path discovery | no | no | **not tested** |
+| GUI wizard (confirm dialog, progress, cancel) | no automated tests | started offscreen only | **not tested** |
+| Download + .sha256 verification | parsing only | no network test | **not tested** |
+| Boot of the written stick (UEFI, Secure Boot off) | - | - | **not tested** |
+| Windows backend | not implemented | - | - |
+
+Known limitations: see README.

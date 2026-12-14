@@ -3,6 +3,7 @@
 #include "WriteEngine.h"
 #include <QTemporaryDir>
 #include <QtTest>
+#include <cctype>
 #include <fstream>
 #include <random>
 
