@@ -11,8 +11,13 @@ struct MediaImage {
     quint64 volumeSpaceBytes = 0;
     quint32 logicalBlockSize = 0;
 };
+struct ScanOptions {
+    bool includeLargeDisks = false; // default limit is 256 GiB
+    QString imagePath;              // disks holding this file are never listed (Linux)
+};
+
 class MediaEngine final {
 public:
     static bool inspectImage(const QString &path, MediaImage *image, QString *error = nullptr);
-    static QList<MediaDevice> scanDevices(QString *error = nullptr);
+    static QList<MediaDevice> scanDevices(QString *error = nullptr, const ScanOptions &options = {});
 };
