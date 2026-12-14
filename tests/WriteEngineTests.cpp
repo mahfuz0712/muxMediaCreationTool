@@ -281,15 +281,18 @@ private slots:
         const auto img = p("big.iso");
         { std::ofstream o(img, std::ios::binary); }
         std::filesystem::resize_file(img, size);
-        FaultDevice dev(p("big.bin"), size + 1024 * 1024);
-        const long before = peakRssKiB();
-        const auto res = WriteEngine::writeImage(dev, img, {}, nullptr, CancelToken{});
-        const long after = peakRssKiB();
-        QVERIFY2(res.ok(), res.message.c_str());
-        QVERIFY(dev.maxIo <= kDefaultChunkBytes);
-        if (before > 0) QVERIFY2(after - before < 64 * 1024, qPrintable(QString("RSS grew by %1 KiB").arg(after - before)));
-        std::filesystem::remove(img);
-        std::filesystem::remove(p("big.bin"));
+        {
+            FaultDevice dev(p("big.bin"), size + 1024 * 1024);
+            const long before = peakRssKiB();
+            const auto res = WriteEngine::writeImage(dev, img, {}, nullptr, CancelToken{});
+            const long after = peakRssKiB();
+            QVERIFY2(res.ok(), res.message.c_str());
+            QVERIFY(dev.maxIo <= kDefaultChunkBytes);
+            if (before > 0) QVERIFY2(after - before < 64 * 1024, qPrintable(QString("RSS grew by %1 KiB").arg(after - before)));
+        } // device closed here: Windows cannot delete open files
+        std::error_code ec;
+        std::filesystem::remove(img, ec);
+        std::filesystem::remove(p("big.bin"), ec);
     }
 };
 
