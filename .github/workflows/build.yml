@@ -53,8 +53,9 @@ jobs:
         shell: pwsh
         run: |
           windeployqt --release --compiler-runtime build/testbin/mux-write-helper-testmode.exe
+          windeployqt --release --compiler-runtime build/testbin/MuxWinSessionTest.exe
           python --version
-          ./tests/windows/vhd_write_test.ps1 -Helper (Resolve-Path build/testbin/mux-write-helper-testmode.exe).Path -Python python
+          ./tests/windows/vhd_write_test.ps1 -Helper (Resolve-Path build/testbin/mux-write-helper-testmode.exe).Path -Python python -SessionTest (Resolve-Path build/testbin/MuxWinSessionTest.exe).Path
       - name: Run loop-device tests as root (Linux, virtual disks only)
         if: runner.os == 'Linux'
         run: sudo ctest --test-dir build -R MuxLinuxBackendTests --output-on-failure

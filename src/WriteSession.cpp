@@ -30,6 +30,9 @@ QString WriteSession::helperPath() {
     if (QFileInfo(local).isExecutable()) return local;
 #endif
 #ifdef Q_OS_WIN
+#ifdef MUX_WRITE_SESSION_TEST
+    if (const QByteArray o = qgetenv("MUX_HELPER_OVERRIDE"); !o.isEmpty()) return QString::fromLocal8Bit(o); // CI test only
+#endif
     const QString local = QCoreApplication::applicationDirPath() + QStringLiteral("/mux-write-helper.exe");
     if (QFileInfo(local).isFile()) return QDir::toNativeSeparators(local);
 #endif
@@ -177,6 +180,9 @@ void WriteSession::startWindows(const Request &rq) {
                      "--token", QString::fromStdString(token), "--pipe", pipeName};
     if (!rq.sha256.isEmpty()) args << "--sha256" << rq.sha256;
     if (rq.allowLarge) args << "--allow-large";
+#ifdef MUX_WRITE_SESSION_TEST
+    if (qEnvironmentVariableIsSet("MUX_HELPER_ALLOW_VIRTUAL")) args << "--allow-virtual";
+#endif
     QStringList quoted;
     for (const QString &a : args) quoted << quoteArg(a);
     const std::wstring params = quoted.join(QLatin1Char(' ')).toStdWString();

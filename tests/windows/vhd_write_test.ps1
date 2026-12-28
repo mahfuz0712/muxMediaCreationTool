@@ -1,7 +1,7 @@
 # Real end-to-end test of the Windows write path on a file-backed VHD (the GitHub Windows runner is an administrator).
 # A VHD stands in for the USB stick: the test-mode helper (--allow-virtual) accepts it, everything else is the production code path:
 # probe -> gates -> token -> lock + dismount of the mounted FAT32 volume -> unbuffered write -> read-back verify.
-param([Parameter(Mandatory)][string]$Helper, [Parameter(Mandatory)][string]$Python)
+param([Parameter(Mandatory)][string]$Helper, [Parameter(Mandatory)][string]$Python, [string]$SessionTest = "")
 $ErrorActionPreference = 'Stop'
 $work = Join-Path $env:RUNNER_TEMP 'muxvhd'
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -63,6 +63,24 @@ if ($read -ne $img.Length) { throw "short read-back $read" }
 $sha = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($buf)).Replace('-', '').ToLower()
 $want = (Get-Content "$iso.sha256").Split(' ')[0]
 if ($sha -ne $want) { throw "device content differs from the image ($sha vs $want)" }
+if ($SessionTest) {
+    # 5. same again through the GUI-side WriteSession: ShellExecuteEx runas + named pipe + JSON events. Wipe the start of the disk first.
+    $fs = [System.IO.File]::Open($dev, 'Open', 'Write', 'ReadWrite')
+    $zero = New-Object byte[] 1048576
+    $fs.Write($zero, 0, $zero.Length); $fs.Close()
+    $env:MUX_HELPER_OVERRIDE = $Helper
+    $env:MUX_HELPER_ALLOW_VIRTUAL = '1'
+    & $SessionTest $iso $n $want | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { throw "WriteSession test failed (exit $LASTEXITCODE)" }
+    $fs = [System.IO.File]::Open($dev, 'Open', 'Read', 'ReadWrite')
+    $buf2 = New-Object byte[] $img.Length
+    $read = 0
+    while ($read -lt $buf2.Length) { $r = $fs.Read($buf2, $read, [Math]::Min(1048576, $buf2.Length - $read)); if ($r -le 0) { break }; $read += $r }
+    $fs.Close()
+    $sha2 = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($buf2)).Replace('-', '').ToLower()
+    if ($sha2 -ne $want) { throw "session write: device content differs ($sha2)" }
+    Write-Host "SESSION WRITE TEST PASSED (UAC-style launch + named pipe)"
+}
 Write-Host "VHD WRITE TEST PASSED: $dev holds the image ($want)"
 "select vdisk file=`"$vhd`"`ndetach vdisk" | Set-Content -Encoding ascii (Join-Path $work 'detach.txt')
 diskpart /s (Join-Path $work 'detach.txt') | Out-Host
