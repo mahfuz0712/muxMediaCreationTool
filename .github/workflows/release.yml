@@ -1,0 +1,51 @@
+name: Release tool
+
+# Publish the Windows and Linux packages of a finished "Build MUX Media Creation Tool" run as a GitHub Release.
+# Run by hand after the build (including the VHD write test) of that run was green.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id whose artifacts to publish"
+        required: true
+      tag:
+        description: "Release tag, e.g. v0.4.0"
+        required: true
+      prerelease:
+        description: "Mark as pre-release"
+        default: "false"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mux-media-creation-tool-windows
+          path: pkg/windows
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mux-media-creation-tool-linux
+          path: pkg/linux
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Collect packages
+        run: |
+          mkdir out
+          cp pkg/windows/mux-media-creation-tool-windows-x64.zip out/ || cp pkg/windows/dist/mux-media-creation-tool-windows-x64.zip out/
+          cp pkg/linux/mux-media-creation-tool-linux-x64.tar.gz out/ || cp pkg/linux/dist/mux-media-creation-tool-linux-x64.tar.gz out/
+          (cd out && sha256sum * > SHA256SUMS.txt && ls -lh)
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PRE: ${{ inputs.prerelease }}
+        run: |
+          flag=""; [ "$PRE" = "true" ] && flag="--prerelease"
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" $flag --title "MUX Media Creation Tool $TAG" \
+            --notes "Writes muxOS images to a USB stick (raw copy + read-back verification). Windows: unzip and run MuxMediaCreationTool.exe, accept the UAC prompt when writing. Linux: needs pkexec. The write path is tested on virtual disks in CI; a real USB stick on real hardware is not tested yet. Secure Boot must be off for muxOS."
