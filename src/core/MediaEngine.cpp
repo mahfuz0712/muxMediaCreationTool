@@ -9,6 +9,10 @@
 #include "DeviceSafety.h"
 #include "LinuxDeviceProbe.h"
 #endif
+#ifdef Q_OS_WIN
+#include "DeviceSafety.h"
+#include "WinDeviceProbe.h"
+#endif
 
 namespace {
 QJsonDocument commandJson(const QString &program, const QStringList &args, QString *error) {
@@ -112,21 +116,28 @@ bool MediaEngine::inspectImage(const QString &path, MediaImage *image, QString *
 QList<MediaDevice> MediaEngine::scanDevices(QString *error, const ScanOptions &options) {
     QList<MediaDevice> result;
 #ifdef Q_OS_WIN
-    const QString script = "$ErrorActionPreference='Stop'; Get-Disk | ForEach-Object { $d=$_; $mounted=$false; try { $mounted=@(Get-Partition -DiskNumber $d.Number | Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -or $_.Path }).Count -gt 0 } catch {}; [pscustomobject]@{Number=$d.Number;Name=$d.FriendlyName;Size=$d.Size;BusType=[string]$d.BusType;IsBoot=$d.IsBoot;IsSystem=$d.IsSystem;Mounted=$mounted} } | ConvertTo-Json -Compress";
-    const auto doc = commandJson("powershell.exe", {"-NoProfile","-NonInteractive","-Command",script}, error);
-    const QJsonArray rows = doc.isArray() ? doc.array() : (doc.isObject() ? QJsonArray{doc.object()} : QJsonArray{});
-    for (const auto v : rows) {
-        const auto o=v.toObject(); MediaDevice d;
-        d.id=QString::number(o.value("Number").toInt());
-        d.path=QStringLiteral("\\\\.\\PhysicalDrive%1").arg(d.id);
-        d.model=o.value("Name").toString(); d.transport=o.value("BusType").toString();
-        d.sizeBytes=static_cast<quint64>(o.value("Size").toDouble());
-        d.systemDisk=o.value("IsBoot").toBool() || o.value("IsSystem").toBool();
-        d.removable=d.transport.compare("USB",Qt::CaseInsensitive)==0;
-        d.mounted=o.value("Mounted").toBool();
-        // Mounted USBs must remain visible so users can identify their device.
-        // The writer is not implemented; visibility does not imply write eligibility.
-        if (d.removable && !d.systemDisk && d.sizeBytes) result.append(d);
+    // Same native probe and the same gate function as the elevated helper, so the GUI and the helper agree on model and size
+    // (the confirmation token binds them) and the list never offers a disk the writer would refuse for a listing-time reason.
+    Q_UNUSED(commandJson)
+    const mux::write::WinDeviceProbe probe;
+    mux::write::SafetyPolicy policy;
+    policy.allowLargeDisks = true; // large disks are flagged below instead of silently hidden
+    for (const auto &path : probe.listDiskPaths()) {
+        std::string probeError;
+        const auto facts = probe.probe(path, options.imagePath.toStdString(), probeError);
+        if (!facts || mux::write::evaluateDevice(*facts, policy)) continue;
+        MediaDevice d;
+        d.id = QString::fromStdString(facts->shortName);
+        d.path = QString::fromStdString(facts->path);
+        d.model = QString::fromStdString(facts->model);
+        d.transport = facts->usbBus ? QStringLiteral("usb") : QStringLiteral("removable");
+        d.sizeBytes = facts->sizeBytes;
+        d.removable = true;
+        d.large = facts->sizeBytes > mux::write::SafetyPolicy{}.maxDiskBytes;
+        for (const auto &m : facts->mountedAt) d.mountPoints.append(QString::fromStdString(m));
+        d.mounted = !d.mountPoints.isEmpty();
+        if (d.large && !options.includeLargeDisks) continue;
+        result.append(d);
     }
 #elif defined(Q_OS_LINUX)
     // Discovery uses the same probe and the same gate function as the privileged writer, so the

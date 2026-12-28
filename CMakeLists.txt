@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(MuxMediaCreationTool VERSION 0.3.0 LANGUAGES CXX)
+project(MuxMediaCreationTool VERSION 0.4.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -26,6 +26,10 @@ if(UNIX)
   target_sources(MuxWriteEngine PRIVATE src/core/write/PosixBlockDevice.cpp src/core/write/PosixBlockDevice.h
     src/core/write/LinuxDeviceProbe.cpp src/core/write/LinuxDeviceProbe.h)
 endif()
+if(WIN32)
+  target_sources(MuxWriteEngine PRIVATE src/core/write/WinBlockDevice.cpp src/core/write/WinBlockDevice.h
+    src/core/write/WinDeviceProbe.cpp src/core/write/WinDeviceProbe.h)
+endif()
 target_include_directories(MuxWriteEngine PUBLIC "${CMAKE_SOURCE_DIR}/src/core/write")
 target_compile_features(MuxWriteEngine PUBLIC cxx_std_20)
 
@@ -51,6 +55,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(mux-write-helper src/helper/mux-write-helper.cpp)
   target_link_libraries(mux-write-helper PRIVATE MuxMediaCore MuxWriteEngine)
   set_target_properties(mux-write-helper PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${MUX_DIST_DIR}")
+endif()
+
+# Privileged helper (Windows): started elevated through ShellExecuteEx("runas").
+if(WIN32)
+  add_executable(mux-write-helper src/helper/mux-write-helper-win.cpp)
+  target_link_libraries(mux-write-helper PRIVATE MuxMediaCore MuxWriteEngine shell32)
+  target_include_directories(mux-write-helper PRIVATE "${CMAKE_SOURCE_DIR}/src/core")
+  set_target_properties(mux-write-helper PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${MUX_DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${MUX_DIST_DIR}" RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MUX_DIST_DIR}")
+  # Test-mode helper (CI only): --allow-virtual lets a VHD stand in for a USB stick. Never installed or shipped.
+  add_executable(mux-write-helper-testmode src/helper/mux-write-helper-win.cpp)
+  target_compile_definitions(mux-write-helper-testmode PRIVATE MUX_HELPER_TEST_MODE=1)
+  target_link_libraries(mux-write-helper-testmode PRIVATE MuxMediaCore MuxWriteEngine shell32)
+  set_target_properties(mux-write-helper-testmode PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/testbin"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/testbin" RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/testbin")
 endif()
 
 include(CTest)
@@ -84,6 +103,9 @@ if(BUILD_TESTING)
   endforeach()
 endif()
 install(TARGETS MuxMediaCreationTool RUNTIME DESTINATION .)
+if(WIN32)
+  install(TARGETS mux-write-helper RUNTIME DESTINATION .)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(GNUInstallDirs)
   install(TARGETS mux-write-helper RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}/mux-media-creation-tool")

@@ -495,7 +495,7 @@ void MainWindow::onWriteFinished(const QString &status, bool deviceModified, con
 
 void MainWindow::showAbout() {
     QMessageBox::about(this, "About MUX Media Creation Tool",
-        "MUX Media Creation Tool 0.3.0\n\nC++20 / Qt 6 cross-platform application.\n"
+        "MUX Media Creation Tool 0.4.0\n\nC++20 / Qt 6 cross-platform application.\n"
         "Linux: raw (dd-style) image writing through a privileged helper started with pkexec, with read-back SHA-256 verification.\n"
-        "Windows: discovery and ISO inspection only; the Windows writer is not implemented yet.");
+        "Windows: raw image writing through an elevated helper (UAC prompt), volumes are locked and dismounted first, with the same read-back verification.");
 }
