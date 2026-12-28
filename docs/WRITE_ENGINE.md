@@ -172,6 +172,6 @@ Linux loop devices (root only; CI runs them with sudo). "Hardware" = a real USB 
 | GUI wizard (confirm dialog, progress, cancel) | no automated tests | started offscreen only | **not tested** |
 | Download + .sha256 verification | parsing only | no network test | **not tested** |
 | Boot of the written stick (UEFI, Secure Boot off) | - | - | **not tested** |
-| Windows backend | not implemented | - | - |
+| Windows backend (probe, volume lock/dismount, unbuffered write, runas helper, named pipe) | yes, on a VHD in CI (helper and GUI-side WriteSession) | - | real USB stick, real UAC prompt on a desktop session |
 
 Known limitations: see README.
