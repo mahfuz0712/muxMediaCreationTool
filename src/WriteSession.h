@@ -4,6 +4,9 @@
 #include <QString>
 
 class QProcess;
+class QLocalServer;
+class QLocalSocket;
+class QTimer;
 
 // GUI-side driver for the privileged helper (pkexec on Linux). The GUI never runs as root.
 class WriteSession final : public QObject {
@@ -27,7 +30,15 @@ signals:
 private:
     void onReadyRead();
     void onFinished(int exitCode);
+    void consumeLines();
     QProcess *proc_ = nullptr;
+    // Windows: the elevated helper cannot inherit pipes, so it connects back to this named pipe.
+    QLocalServer *server_ = nullptr;
+    QLocalSocket *sock_ = nullptr;
+    QTimer *watch_ = nullptr;
+    void *procHandle_ = nullptr; // HANDLE of the elevated helper process
+    void startWindows(const Request &request);
+    void finishWindows();
     QByteArray buffer_;
     bool gotResult_ = false;
     bool cancelRequested_ = false;

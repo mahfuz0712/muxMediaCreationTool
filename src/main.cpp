@@ -9,7 +9,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("MUX Media Creation Tool");
-    QCoreApplication::setApplicationVersion("0.3.0");
+    QCoreApplication::setApplicationVersion(QStringLiteral(MUX_TOOL_VERSION));
     QCoreApplication::setOrganizationName("MUXOS Project");
 
     const QIcon appIcon(":/icons/mux-media-tool.svg");

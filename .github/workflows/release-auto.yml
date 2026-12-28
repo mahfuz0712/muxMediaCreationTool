@@ -1,0 +1,130 @@
+name: Release (version from metadata.json)
+
+# metadata.json "version" is the single source of truth.
+#  - push to main with a version that has no release tag yet  -> build + test both platforms, publish ONE release
+#  - push to main with an unchanged version                    -> nothing is published (build.yml does the verification build)
+#  - manual run                                                -> same as push; "force" rebuilds an existing version's assets
+on:
+  push:
+    branches: [main]
+    paths: [metadata.json]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Replace the assets of an existing release for this version"
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          ver=$(jq -r .version metadata.json)
+          echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)?$' || { echo "bad version '$ver'"; exit 1; }
+          publish=true
+          if gh release view "v$ver" >/dev/null 2>&1; then
+            publish=false
+            [ "$FORCE" = "true" ] && publish=true
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "version $ver, publish=$publish" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  linux:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ hashFiles('src/**', 'CMakeLists.txt') }}
+          restore-keys: ccache-linux-
+      - run: sudo apt-get update && sudo apt-get install --yes cmake ninja-build g++ qt6-base-dev ccache
+      - name: Build and test
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build
+          ctest --test-dir build --output-on-failure -E MuxLinuxBackendTests
+          sudo ctest --test-dir build -R MuxLinuxBackendTests --output-on-failure
+      - name: Package .deb
+        run: |
+          packaging/linux/build-deb.sh build "${{ needs.version.outputs.version }}" out
+          dpkg-deb -I out/*.deb | head -12
+          dpkg-deb -c out/*.deb | head -20
+      - uses: actions/upload-artifact@v4
+        with: { name: release-linux, path: out/*.deb, if-no-files-found: error }
+
+  windows:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with: { arch: x64 }
+      - uses: jurplel/install-qt-action@v4
+        with: { version: '6.8.3', host: windows, target: desktop, arch: win64_msvc2022_64, cache: true }
+      - name: Build and test
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl
+          cmake --build build --config Release
+          ctest --test-dir build --output-on-failure
+      - name: Real write test on a VHD (virtual disk only)
+        shell: pwsh
+        run: |
+          windeployqt --release --compiler-runtime build/testbin/mux-write-helper-testmode.exe
+          windeployqt --release --compiler-runtime build/testbin/MuxWinSessionTest.exe
+          ./tests/windows/vhd_write_test.ps1 -Helper (Resolve-Path build/testbin/mux-write-helper-testmode.exe).Path -Python python -SessionTest (Resolve-Path build/testbin/MuxWinSessionTest.exe).Path
+      - name: Deploy Qt and build the installer
+        shell: pwsh
+        run: |
+          windeployqt --release --compiler-runtime (Resolve-Path dist/windows/MuxMediaCreationTool.exe)
+          choco install innosetup --no-progress -y
+          New-Item -ItemType Directory -Force out | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ needs.version.outputs.version }}" "/DSourceDir=$((Resolve-Path dist/windows).Path)" "/DOutDir=$((Resolve-Path out).Path)" packaging/windows/installer.iss
+          Get-ChildItem out
+          if (-not (Test-Path "out/muxMediaCreationTool-x86-64-${{ needs.version.outputs.version }}.exe")) { throw "installer missing" }
+      - uses: actions/upload-artifact@v4
+        with: { name: release-windows, path: out/*.exe, if-no-files-found: error }
+
+  release:
+    # Runs only when BOTH platforms succeeded, so a half release can never appear.
+    needs: [version, linux, windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release-linux, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: release-windows, path: out }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.version.outputs.version }}
+        run: |
+          ls -l out
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          if gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$VER" out/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v$VER" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MUX Media Creation Tool $VER" \
+              --notes "Windows installer and Linux .deb for version $VER. Tested in CI: build, unit tests, real write to a virtual disk. Not tested here: a real USB stick and the interactive UAC prompt."
+          fi

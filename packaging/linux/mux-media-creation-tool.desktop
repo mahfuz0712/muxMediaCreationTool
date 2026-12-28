@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=MUX Media Creation Tool
+Comment=Create bootable muxOS USB drives
+Exec=MuxMediaCreationTool
+Icon=drive-removable-media-usb
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=usb;iso;bootable;muxos;
