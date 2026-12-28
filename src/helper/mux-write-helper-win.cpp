@@ -30,6 +30,30 @@ namespace {
 CancelToken g_cancel;
 HANDLE g_out = INVALID_HANDLE_VALUE;
 HANDLE g_in = INVALID_HANDLE_VALUE;
+// A synchronous handle serialises I/O: a pending ReadFile (the CANCEL listener) would block every WriteFile on the same
+// pipe. The pipe is therefore opened overlapped and each call waits on its own event.
+bool g_overlapped = false;
+
+bool ioWrite(HANDLE h, const void *data, DWORD size) {
+    DWORD n = 0;
+    if (!g_overlapped) return WriteFile(h, data, size, &n, nullptr) != FALSE;
+    OVERLAPPED ov{};
+    ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    bool ok = WriteFile(h, data, size, &n, &ov) != FALSE;
+    if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResult(h, &ov, &n, TRUE) != FALSE;
+    CloseHandle(ov.hEvent);
+    return ok;
+}
+bool ioReadByte(HANDLE h, char &c) {
+    DWORD n = 0;
+    if (!g_overlapped) return ReadFile(h, &c, 1, &n, nullptr) && n == 1;
+    OVERLAPPED ov{};
+    ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    bool ok = ReadFile(h, &c, 1, &n, &ov) != FALSE;
+    if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResult(h, &ov, &n, TRUE) != FALSE;
+    CloseHandle(ov.hEvent);
+    return ok && n == 1;
+}
 
 std::string narrow(const std::wstring &w) {
     if (w.empty()) return {};
@@ -58,8 +82,7 @@ std::string jsonEscape(const std::string &s) {
 void emitLine(const std::string &line) {
     if (g_out == INVALID_HANDLE_VALUE) return;
     const std::string l = line + "\n";
-    DWORD n = 0;
-    WriteFile(g_out, l.data(), static_cast<DWORD>(l.size()), &n, nullptr);
+    ioWrite(g_out, l.data(), static_cast<DWORD>(l.size()));
 }
 int finish(Status status, bool modified, std::uint64_t written, const std::string &message, const std::string &code = {}, const std::string &sha = {}) {
     emitLine(std::string("{\"event\":\"result\",\"status\":\"") + statusName(status) + "\",\"deviceModified\":" + (modified ? "true" : "false")
@@ -139,9 +162,10 @@ int wmain(int argc, wchar_t **argv) {
         if (std::wstring(argv[i]) == L"--pipe") a.pipe = narrow(argv[i + 1]);
     if (!a.pipe.empty()) {
         const std::wstring name = L"\\\\.\\pipe\\" + std::wstring(a.pipe.begin(), a.pipe.end());
-        g_out = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        g_out = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
         if (g_out == INVALID_HANDLE_VALUE) return 4; // GUI is gone or the name is wrong: nothing to report to
         g_in = g_out;
+        g_overlapped = true;
     } else {
         g_out = GetStdHandle(STD_OUTPUT_HANDLE);
         g_in = GetStdHandle(STD_INPUT_HANDLE);
@@ -153,8 +177,7 @@ int wmain(int argc, wchar_t **argv) {
         std::thread([] {
             std::string line;
             char c = 0;
-            DWORD n = 0;
-            while (ReadFile(g_in, &c, 1, &n, nullptr) && n == 1) {
+            while (ioReadByte(g_in, c)) {
                 if (c == '\n') { if (line == "CANCEL") break; line.clear(); }
                 else if (c != '\r') line.push_back(c);
             }
